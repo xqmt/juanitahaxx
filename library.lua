@@ -87,6 +87,8 @@ local Library = {
 
     GlowEnabled = false,
     GlowElements = { },
+    GlowInstances = { },
+    FadeControllers = { },
     TextObjects = { },
 
     DarkBackdropEnabled = true,
@@ -271,7 +273,7 @@ local Library = {
         return Glow
     end
 
-    -- Smooth Fade Controller (จำค่าความโปร่งใสเดิม ป้องกันเด้ง/กะพริบ)
+    -- Smooth Fade Controller (จำค่าความโปร่งใสเดิม ป้องกันเด้ง/กะพริบ + ซิงก์ Glow)
     local function CreateFadeController(Root)
         local Controller = {
             Saved = nil,
@@ -310,9 +312,18 @@ local Library = {
                 local Props = GetProps(Obj)
                 if not Props then continue end
 
+                local IsGlow = Library.GlowInstances[Obj]
                 local ObjData = { }
                 local HasAny = false
                 for _, Prop in Props do
+                    if IsGlow and Prop == "ImageTransparency" then
+                        if Library.GlowEnabled and Obj[Prop] < 1 then
+                            ObjData[Prop] = GLOW_TRANSPARENCY
+                            HasAny = true
+                        end
+                        continue
+                    end
+
                     local Val = Obj[Prop]
                     if Val < 1 then
                         ObjData[Prop] = Val
@@ -324,6 +335,19 @@ local Library = {
                 end
             end
             Controller.Saved = Map
+        end
+
+        function Controller:SyncGlow(Bool)
+            if not Controller.Saved then return end
+            for Obj in Controller.Saved do
+                if Library.GlowInstances[Obj] then
+                    if Bool then
+                        Controller.Saved[Obj] = { ImageTransparency = GLOW_TRANSPARENCY }
+                    else
+                        Controller.Saved[Obj] = nil
+                    end
+                end
+            end
         end
 
         function Controller:FadeIn(Duration)
@@ -339,6 +363,18 @@ local Library = {
                     if Obj and Obj.Parent then
                         for Prop in Props do
                             Obj[Prop] = 1
+                        end
+                    end
+                end
+            else
+                Controller:SyncGlow(Library.GlowEnabled)
+                for Obj in Library.GlowInstances do
+                    if Obj and Obj.Parent and Obj:IsDescendantOf(Root) then
+                        Obj.ImageTransparency = 1
+                        if Library.GlowEnabled then
+                            Controller.Saved[Obj] = { ImageTransparency = GLOW_TRANSPARENCY }
+                        else
+                            Controller.Saved[Obj] = nil
                         end
                     end
                 end
@@ -409,6 +445,7 @@ local Library = {
             end
         end
 
+        table.insert(Library.FadeControllers, Controller)
         return Controller
     end
 
@@ -775,6 +812,12 @@ local Library = {
         Library.GlowEnabled = Bool
         local GlowInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
+        for _, Controller in Library.FadeControllers do
+            if Controller and Controller.SyncGlow then
+                Controller:SyncGlow(Bool)
+            end
+        end
+
         for _, Entry in Library.GlowElements do
             if Entry.Glow and Entry.Glow.Instance then
                 local ShouldShow = Bool and (not Entry.IsActive or Entry.IsActive())
@@ -789,6 +832,9 @@ local Library = {
             IsActive = IsActiveFn
         }
         table.insert(Library.GlowElements, Entry)
+        if GlowObj and GlowObj.Instance then
+            Library.GlowInstances[GlowObj.Instance] = true
+        end
         return Entry
     end
 
@@ -1217,6 +1263,9 @@ local Library = {
         Library.Theme[Theme] = Color
 
         for _, Item in Library.ThemingStuff do
+            if not Item.Item or not Item.Item.Parent then
+                continue
+            end
             for Property, Value in Item.Properties do
                 if type(Value) == "string" and Value == Theme then
                     Item.Item[Property] = Color
@@ -3868,11 +3917,13 @@ local Library = {
                 if Bool then 
                     Items["AccentFill"]:Tween({BackgroundTransparency = 0}, FadeInfo)
                     Items["Glow"]:Tween({ImageTransparency = Library.GlowEnabled and GLOW_TRANSPARENCY or 1}, FadeInfo)
+                    Items["Text"]:ChangeItemTheme({TextColor3 = Toggle.Risky and 'Risky' or 'Text'})
                     Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Text"]}, FadeInfo)
                 else
                     Items["AccentFill"]:Tween({BackgroundTransparency = 1}, FadeInfo)
                     Items["Glow"]:Tween({ImageTransparency = 1}, FadeInfo)
                     Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, FadeInfo)
+                    Items["Text"]:ChangeItemTheme({TextColor3 = Toggle.Risky and 'Risky' or 'Inactive Text'})
                     Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Inactive Text"]}, FadeInfo)
                 end
 
@@ -4128,6 +4179,11 @@ local Library = {
                     end
                 end
 
+                local function UpdateSettingsIcon(ThemeKey)
+                    SItems["Button"]:ChangeItemTheme({ ImageColor3 = ThemeKey })
+                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme[ThemeKey] }, FadeInfo)
+                end
+
                 SItems["Button"]:OnHover(function()
                     if Settings.IsOpen then return end
                     SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Text"] }, FadeInfo)
@@ -4150,14 +4206,10 @@ local Library = {
                             end
                         end
 
-                        if SettingsFade.Saved and SItems["Glow"] and SItems["Glow"].Instance then
-                            SettingsFade.Saved[SItems["Glow"].Instance] = Library.GlowEnabled and { ImageTransparency = GLOW_TRANSPARENCY } or nil
-                        end
-
+                        SettingsFade:SyncGlow(Library.GlowEnabled)
                         SItems["Window"].Instance.Position = Library:PopupPosition(SItems["Button"].Instance, SItems["Window"].Instance, 6)
                         SettingsFade:FadeIn(0.22)
-                        SItems["Button"]:ChangeItemTheme({ ImageColor3 = "Accent" })
-                        SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Accent"] }, FadeInfo)
+                        UpdateSettingsIcon("Accent")
 
                         Library.OpenFrames[Settings] = Settings
                     else
@@ -4168,8 +4220,7 @@ local Library = {
                         end
 
                         SettingsFade:FadeOut(0.16)
-                        SItems["Button"]:ChangeItemTheme({ ImageColor3 = "Inactive Text" })
-                        SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Inactive Text"] }, FadeInfo)
+                        UpdateSettingsIcon("Inactive Text")
 
                         if Library.OpenFrames[Settings] then
                             Library.OpenFrames[Settings] = nil
