@@ -70,6 +70,7 @@ local Library = {
     ZIndexOrder = {
         ["OptionHolder"] = 10,
         ["KeybindWindow"] = 10,
+        ["SettingsWindow"] = 10,
         ["ColorpickerWindow"] = 14
     },
 
@@ -1815,7 +1816,6 @@ local Library = {
                 Colorpicker.Color = Color3.fromHSV(Hue, Saturation, Value)
                 Colorpicker.HexValue = Colorpicker.Color:ToHex()
 
-                -- อัปเดตสี + ความโปร่งใสตาม Alpha (แบบ Argon)
                 Items["ColorpickerFill"]:Tween({
                     BackgroundColor3 = Colorpicker.Color,
                     BackgroundTransparency = Alpha
@@ -3955,6 +3955,327 @@ local Library = {
                 return NewKeybind
             end
 
+            -- ปุ่ม Settings สำหรับ Toggle เท่านั้น (Asset ID: 18569843302)
+            function Toggle:Settings(Data)
+                Data = Data or { }
+
+                local Settings = {
+                    Name = Data.Name or Data.name or (Toggle.Name .. " Settings"),
+                    Width = Data.Width or Data.width or 220,
+                    IsOpen = false,
+                    ChildPopups = { },
+                    Items = { },
+
+                    Window = Toggle.Window,
+                    Page = Toggle.Page,
+                    Section = Toggle.Section,
+                }
+
+                local SettingsZIndex = Library.ZIndexOrder.SettingsWindow
+                local SItems = { } do
+                    SItems["Button"] = Library:Create("ImageButton", {
+                        Name = "\0",
+                        Parent = Items["SubElements"].Instance,
+                        BackgroundTransparency = 1,
+                        BorderSizePixel = 0,
+                        AutoButtonColor = false,
+                        Image = "rbxassetid://18569843302",
+                        ImageColor3 = Library.Theme["Inactive Text"],
+                        ScaleType = Enum.ScaleType.Fit,
+                        Size = UDim2.new(0, 12, 0, 12),
+                        LayoutOrder = 99
+                    }):AddToTheme({ ImageColor3 = "Inactive Text" })
+
+                    SItems["Window"] = Library:Create("TextButton", {
+                        Name = "\0",
+                        FontFace = Library.Font,
+                        TextSize = Library.FontSize,
+                        Parent = Library.Holder.Instance,
+                        Visible = false,
+                        Active = true,
+                        TextColor3 = Color3.fromRGB(0, 0, 0),
+                        Text = "",
+                        AutoButtonColor = false,
+                        Position = UDim2.new(0, 0, 0, 0),
+                        Size = UDim2.new(0, Settings.Width, 0, 0),
+                        BorderSizePixel = 0,
+                        ZIndex = SettingsZIndex,
+                        AutomaticSize = Enum.AutomaticSize.Y,
+                        BackgroundColor3 = Library.Theme["Background"]
+                    }):AddToTheme({ BackgroundColor3 = "Background" })
+
+                    Library:Create("UIStroke", {
+                        Name = "\0",
+                        Parent = SItems["Window"].Instance,
+                        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                        LineJoinMode = Enum.LineJoinMode.Miter,
+                        Color = Library.Theme["Border"],
+                        BorderOffset = UDim.new(0, 1)
+                    }):AddToTheme({ Color = "Border" })
+
+                    Library:Create("UIStroke", {
+                        Name = "\0",
+                        Parent = SItems["Window"].Instance,
+                        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                        LineJoinMode = Enum.LineJoinMode.Miter,
+                        Color = Library.Theme["Outline"]
+                    }):AddToTheme({ Color = "Outline" })
+
+                    SItems["Liner"] = Library:Create("Frame", {
+                        Name = "\0",
+                        Parent = SItems["Window"].Instance,
+                        Size = UDim2.new(1, 0, 0, 2),
+                        Position = UDim2.new(0, 0, 0, 0),
+                        ZIndex = SettingsZIndex + 1,
+                        BorderSizePixel = 0,
+                        BackgroundColor3 = Library.Theme["Accent"]
+                    }):AddToTheme({ BackgroundColor3 = "Accent" })
+
+                    SItems["Glow"] = Library:Create("ImageLabel", {
+                        Name = "\0",
+                        Parent = SItems["Liner"].Instance,
+                        ImageColor3 = Library.Theme["Accent"],
+                        ScaleType = Enum.ScaleType.Slice,
+                        ImageTransparency = 0.800000011920929,
+                        Size = UDim2.new(1, 14, 1, 14),
+                        AnchorPoint = Vector2.new(0.5, 0.5),
+                        Image = "http://www.roblox.com/asset/?id=18245826428",
+                        BackgroundTransparency = 1,
+                        Position = UDim2.new(0.5, 0, 0.5, 0),
+                        BorderSizePixel = 0,
+                        ZIndex = SettingsZIndex,
+                        SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79))
+                    }):AddToTheme({ ImageColor3 = "Accent" })
+
+                    SItems["Inline"] = Library:Create("Frame", {
+                        Name = "\0",
+                        Parent = SItems["Window"].Instance,
+                        Position = UDim2.new(0, 6, 0, 8),
+                        Size = UDim2.new(1, -12, 0, 0),
+                        BorderSizePixel = 0,
+                        ZIndex = SettingsZIndex,
+                        AutomaticSize = Enum.AutomaticSize.Y,
+                        BackgroundColor3 = Library.Theme["Inline"]
+                    }):AddToTheme({ BackgroundColor3 = "Inline" })
+
+                    Library:Create("UIStroke", {
+                        Name = "\0",
+                        Parent = SItems["Inline"].Instance,
+                        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                        LineJoinMode = Enum.LineJoinMode.Miter,
+                        Color = Library.Theme["Outline"]
+                    }):AddToTheme({ Color = "Outline" })
+
+                    Library:Create("UIStroke", {
+                        Name = "\0",
+                        Parent = SItems["Inline"].Instance,
+                        ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                        LineJoinMode = Enum.LineJoinMode.Miter,
+                        Color = Library.Theme["Border"],
+                        BorderOffset = UDim.new(0, 1)
+                    }):AddToTheme({ Color = "Border" })
+
+                    Library:Create("UIPadding", {
+                        Name = "\0",
+                        Parent = SItems["Window"].Instance,
+                        PaddingBottom = UDim.new(0, 6)
+                    })
+
+                    SItems["Content"] = Library:Create("Frame", {
+                        Name = "\0",
+                        Parent = SItems["Inline"].Instance,
+                        BackgroundTransparency = 1,
+                        Size = UDim2.new(1, 0, 0, 0),
+                        BorderSizePixel = 0,
+                        ZIndex = SettingsZIndex + 1,
+                        AutomaticSize = Enum.AutomaticSize.Y
+                    })
+
+                    Library:Create("UIPadding", {
+                        Name = "\0",
+                        Parent = SItems["Content"].Instance,
+                        PaddingTop = UDim.new(0, 8),
+                        PaddingBottom = UDim.new(0, 8),
+                        PaddingRight = UDim.new(0, 8),
+                        PaddingLeft = UDim.new(0, 8)
+                    })
+
+                    Library:Create("UIListLayout", {
+                        Name = "\0",
+                        Parent = SItems["Content"].Instance,
+                        Padding = UDim.new(0, 8),
+                        SortOrder = Enum.SortOrder.LayoutOrder
+                    })
+
+                    Settings.Items = SItems
+                end
+
+                local SettingsFade = CreateFadeController(SItems["Window"].Instance)
+                local SettingsProxy = {
+                    Window = Toggle.Window,
+                    Page = Toggle.Page,
+                    IsSettings = Settings,
+                    Items = { Content = SItems["Content"] }
+                }
+
+                local function ElevateZIndex(RootObj, BaseZ)
+                    for _, Obj in RootObj:GetDescendants() do
+                        if Obj:IsA("GuiObject") and Obj.ZIndex < BaseZ then
+                            Obj.ZIndex = BaseZ + Obj.ZIndex
+                        end
+                    end
+                end
+
+                SItems["Button"]:OnHover(function()
+                    if Settings.IsOpen then return end
+                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Text"] }, FadeInfo)
+                end, function()
+                    if Settings.IsOpen then return end
+                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Inactive Text"] }, FadeInfo)
+                end)
+
+                function Settings:SetOpen(Bool)
+                    if Settings.IsOpen == Bool then
+                        return
+                    end
+
+                    Settings.IsOpen = Bool
+
+                    if Bool then
+                        for _, Value in Library.OpenFrames do
+                            if Value ~= Settings then
+                                Value:SetOpen(false)
+                            end
+                        end
+
+                        SItems["Window"].Instance.Position = Library:PopupPosition(SItems["Button"].Instance, SItems["Window"].Instance, 6)
+                        SettingsFade:FadeIn(0.22)
+                        SItems["Button"]:ChangeItemTheme({ ImageColor3 = "Accent" })
+                        SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Accent"] }, FadeInfo)
+
+                        Library.OpenFrames[Settings] = Settings
+                    else
+                        for _, Child in Settings.ChildPopups do
+                            if Child and Child.IsOpen then
+                                Child:SetOpen(false)
+                            end
+                        end
+
+                        SettingsFade:FadeOut(0.16)
+                        SItems["Button"]:ChangeItemTheme({ ImageColor3 = "Inactive Text" })
+                        SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Inactive Text"] }, FadeInfo)
+
+                        if Library.OpenFrames[Settings] then
+                            Library.OpenFrames[Settings] = nil
+                        end
+                    end
+                end
+
+                function Settings:Toggle(Params)
+                    Params = Params or { }
+                    Params.Parent = SItems["Content"]
+                    local NewToggle = Library.Toggle(SettingsProxy, Params)
+                    if NewToggle and NewToggle.Items and NewToggle.Items["Toggle"] then
+                        ElevateZIndex(NewToggle.Items["Toggle"].Instance, SettingsZIndex + 1)
+                    end
+                    return NewToggle
+                end
+
+                function Settings:Slider(Params)
+                    Params = Params or { }
+                    Params.Parent = SItems["Content"]
+                    local NewSlider = Library.Slider(SettingsProxy, Params)
+                    if NewSlider and NewSlider.Items and NewSlider.Items["Slider"] then
+                        ElevateZIndex(NewSlider.Items["Slider"].Instance, SettingsZIndex + 1)
+                    end
+                    return NewSlider
+                end
+
+                function Settings:Textbox(Params)
+                    Params = Params or { }
+                    Params.Parent = SItems["Content"]
+                    local NewTextbox = Library.Textbox(SettingsProxy, Params)
+                    if NewTextbox and NewTextbox.Items and NewTextbox.Items["Textbox"] then
+                        ElevateZIndex(NewTextbox.Items["Textbox"].Instance, SettingsZIndex + 1)
+                    end
+                    return NewTextbox
+                end
+
+                function Settings:Colorpicker(Params)
+                    Params = Params or { }
+                    local RowLabel = Library.Label(SettingsProxy, {
+                        Name = Params.Name or Params.name or "Color",
+                        Parent = SItems["Content"]
+                    })
+                    local NewCP = RowLabel:Colorpicker({
+                        Name = Params.Name or Params.name,
+                        Flag = Params.Flag or Params.flag or (Toggle.Name .. "_" .. (Params.Name or Params.name or "Color")),
+                        Default = Params.Default or Params.default or Color3.fromRGB(255, 255, 255),
+                        Alpha = Params.Alpha or Params.alpha or 0,
+                        Callback = Params.Callback or Params.callback or function() end
+                    })
+                    if RowLabel and RowLabel.Items and RowLabel.Items["Label"] then
+                        ElevateZIndex(RowLabel.Items["Label"].Instance, SettingsZIndex + 1)
+                    end
+                    if NewCP then
+                        table.insert(Settings.ChildPopups, NewCP)
+                    end
+                    return NewCP
+                end
+
+                function Settings:Keybind(Params)
+                    Params = Params or { }
+                    local RowLabel = Library.Label(SettingsProxy, {
+                        Name = Params.Name or Params.name or "Keybind",
+                        Parent = SItems["Content"]
+                    })
+                    local NewKB = RowLabel:Keybind({
+                        Name = Params.Name or Params.name or (Toggle.Name .. " Keybind"),
+                        Flag = Params.Flag or Params.flag or (Toggle.Name .. "_" .. (Params.Name or Params.name or "Keybind")),
+                        Default = Params.Default or Params.default or nil,
+                        Mode = Params.Mode or Params.mode or "Toggle",
+                        Callback = Params.Callback or Params.callback or function() end
+                    })
+                    if RowLabel and RowLabel.Items and RowLabel.Items["Label"] then
+                        ElevateZIndex(RowLabel.Items["Label"].Instance, SettingsZIndex + 1)
+                    end
+                    if NewKB then
+                        table.insert(Settings.ChildPopups, NewKB)
+                    end
+                    return NewKB
+                end
+
+                SItems["Button"]:Connect("MouseButton1Down", function()
+                    if Library.IsSliding then return end
+                    Settings:SetOpen(not Settings.IsOpen)
+                end)
+
+                Library:Connect(UserInputService.InputBegan, function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                        if not Settings.IsOpen or Library.IsSliding then return end
+
+                        if SItems["Window"]:IsMouseOverFrame(Input.Position) or SItems["Button"]:IsMouseOverFrame(Input.Position) then
+                            return
+                        end
+
+                        for _, Child in Settings.ChildPopups do
+                            if Child and Child.IsOpen then
+                                if Child.Items["ColorpickerWindow"] and Child.Items["ColorpickerWindow"]:IsMouseOverFrame(Input.Position) then
+                                    return
+                                end
+                                if Child.Items["KeybindWindow"] and Child.Items["KeybindWindow"]:IsMouseOverFrame(Input.Position) then
+                                    return
+                                end
+                            end
+                        end
+
+                        Settings:SetOpen(false)
+                    end
+                end)
+
+                return setmetatable(Settings, Library)
+            end
+
             local function OnToggleClick()
                 if Library.IsSliding then
                     return
@@ -4684,7 +5005,6 @@ local Library = {
                     end
                 end
                 if Count > 0 then
-                    -- ความสูงปุ่ม 14 + Padding ระหว่างปุ่ม 8 + Padding บนล่าง 16
                     return (Count * 14) + ((Count - 1) * 8) + 16
                 end
                 return 20
@@ -4717,7 +5037,6 @@ local Library = {
                         end
                     end
 
-                    -- ถ้ากำลังปิดค้างอยู่ ให้เลื่อนต่อจากขนาดปัจจุบัน ไม่ต้องรีเซ็ตเป็น 0
                     if not OptionHolder.Visible then
                         OptionHolder.Position = Library:PopupPosition(RealDropdown, OptionHolder, 0)
                         OptionHolder.Size = UDim2.new(0, TargetWidth, 0, 0)
