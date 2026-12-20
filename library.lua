@@ -86,6 +86,7 @@ local Library = {
     ThemeMap = { },
 
     OpenFrames = { },
+    IsSliding = false,
 
     Holder = nil,
     UnusedHolder = nil,
@@ -478,6 +479,10 @@ local Library = {
         local InputChanged
     
         Self:Connect("InputBegan", function(Input)
+            if Library.IsSliding then
+                return
+            end
+
             if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                 Dragging = true
                 DragStart = Input.Position
@@ -3067,6 +3072,7 @@ local Library = {
             end
 
             Items["Inactive"]:Connect("MouseButton1Down", function()
+                if Library.IsSliding then return end
                 Page:Turn()
             end)
 
@@ -3186,6 +3192,8 @@ local Library = {
                 Section = Self,
 
                 Value = false,
+                ColorpickerCount = 0,
+                MaxColorpickers = 3,
                 Items = { }
             }
 
@@ -3197,6 +3205,8 @@ local Library = {
                 Parent = Toggle.Section.Items["Content"]
             end
 
+            local FadeInfo = TweenInfo.new(0.24, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
             local Items = { } do 
                 Items["Toggle"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -3207,23 +3217,35 @@ local Library = {
                     Text = "",
                     AutoButtonColor = false,
                     BackgroundTransparency = 1,
-                    Size = UDim2.new(1, 0, 0, 12),
+                    Size = UDim2.new(1, 0, 0, 14),
                     BorderSizePixel = 0
                 })
                 
+                -- Outer Border (เหมือน Mainframe UI)
                 Items["Outline"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Toggle"].Instance,
                     AnchorPoint = Vector2.new(0, 0.5),
                     Position = UDim2.new(0, 0, 0.5, 0),
-                    Size = UDim2.new(0, 9, 0, 9),
+                    Size = UDim2.new(0, 11, 0, 11),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Library.Theme["Border"]
                 }):AddToTheme({BackgroundColor3 = 'Border'})
                 
-                Items["Indicator"] = Library:Create("Frame", {
+                -- Middle Outline / Inline (เหมือน Mainframe UI)
+                Items["Inline"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Outline"].Instance,
+                    Position = UDim2.new(0, 1, 0, 1),
+                    Size = UDim2.new(1, -2, 1, -2),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Outline"]
+                }):AddToTheme({BackgroundColor3 = 'Outline'})
+                
+                -- Inner Background (Off state)
+                Items["Indicator"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["Inline"].Instance,
                     Position = UDim2.new(0, 1, 0, 1),
                     Size = UDim2.new(1, -2, 1, -2),
                     BorderSizePixel = 0,
@@ -3235,9 +3257,50 @@ local Library = {
                     Parent = Items["Indicator"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
+                })
+
+                -- Smooth Fade Accent Overlay (On state)
+                Items["AccentFill"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["Indicator"].Instance,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    BorderSizePixel = 0,
+                    BackgroundTransparency = 1,
+                    BackgroundColor3 = Library.Theme["Accent"]
+                }):AddToTheme({BackgroundColor3 = 'Accent'})
+
+                Library:Create("UIGradient", {
+                    Name = "\0",
+                    Parent = Items["AccentFill"].Instance,
+                    Rotation = 90,
+                    Color = ColorSequence.new{
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
+                })
+
+                -- Holder สำหรับชื่อ Toggle + Colorpicker ต่อท้ายชื่อ
+                Items["TextHolder"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["Toggle"].Instance,
+                    BackgroundTransparency = 1,
+                    AnchorPoint = Vector2.new(0, 0.5),
+                    Position = UDim2.new(0, 18, 0.5, 0),
+                    Size = UDim2.new(0, 0, 1, 0),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.X
+                })
+
+                Library:Create("UIListLayout", {
+                    Name = "\0",
+                    Parent = Items["TextHolder"].Instance,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    Padding = UDim.new(0, 6),
+                    SortOrder = Enum.SortOrder.LayoutOrder
                 })
                 
                 Items["Text"] = Library:Create("TextLabel", {
@@ -3245,14 +3308,34 @@ local Library = {
                     FontFace = Library.Font,
                     TextSize = Library.FontSize,
                     TextXAlignment = Enum.TextXAlignment.Left,
-                    Parent = Items["Toggle"].Instance,
+                    Parent = Items["TextHolder"].Instance,
+                    LayoutOrder = 1,
                     TextColor3 = Library.Theme["Text"],
                     Text = Toggle.Name,
-                    Position = UDim2.new(0, 18, 0, -1),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.XY
-                }):AddToTheme({TextColor3 = 'Text'})       
+                }):AddToTheme({TextColor3 = 'Text'})
+
+                -- วาง Colorpicker ต่อท้ายชื่อ Toggle
+                Items["Colorpickers"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["TextHolder"].Instance,
+                    LayoutOrder = 2,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(0, 0, 1, 0),
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.X
+                })
+
+                Library:Create("UIListLayout", {
+                    Name = "\0",
+                    Parent = Items["Colorpickers"].Instance,
+                    VerticalAlignment = Enum.VerticalAlignment.Center,
+                    FillDirection = Enum.FillDirection.Horizontal,
+                    Padding = UDim.new(0, 4),
+                    SortOrder = Enum.SortOrder.LayoutOrder
+                })
                 
                 Items["SubElements"] = Library:Create("Frame", {
                     Name = "\0",
@@ -3279,25 +3362,22 @@ local Library = {
 
             Items["Toggle"]:OnHover(function()
                 if Toggle.Value then return end 
-                Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, ToggleInfo)
+                Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, FadeInfo)
             end, function()
                 if Toggle.Value then return end 
-                Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, ToggleInfo)
+                Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, FadeInfo)
             end)
 
             function Toggle:Set(Bool)
                 Toggle.Value = Bool 
 
                 if Bool then 
-                    Items["Indicator"]:ChangeItemTheme({BackgroundColor3 = "Accent"})
-                    Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme.Accent, Size = UDim2.new(1, -2, 1, -2)}, ToggleInfo)
-                    Items["Outline"]:Tween({Size = UDim2.new(0, 10, 0, 10)}, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
-                    task.delay(0.1, function()
-                        Items["Outline"]:Tween({Size = UDim2.new(0, 9, 0, 9)}, ToggleInfo)
-                    end)
+                    Items["AccentFill"]:Tween({BackgroundTransparency = 0}, FadeInfo)
+                    Items["Text"]:Tween({TextColor3 = Library.Theme["Text"]}, FadeInfo)
                 else
-                    Items["Indicator"]:ChangeItemTheme({BackgroundColor3 = "Element 2"})
-                    Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, ToggleInfo)
+                    Items["AccentFill"]:Tween({BackgroundTransparency = 1}, FadeInfo)
+                    Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, FadeInfo)
+                    Items["Text"]:Tween({TextColor3 = Library.Theme["Inactive Text"]}, FadeInfo)
                 end
 
                 Flags[Toggle.Flag] = Bool
@@ -3312,11 +3392,19 @@ local Library = {
                 Items["Text"].Instance.Text = tostring(Text)
             end
 
+            local ColorpickerJustClicked = false
+
             function Toggle:Colorpicker(Data)
+                if Toggle.ColorpickerCount >= Toggle.MaxColorpickers then
+                    warn("[Library] Toggle '" .. tostring(Toggle.Name) .. "' รองรับ Colorpicker สูงสุด " .. tostring(Toggle.MaxColorpickers) .. " อัน")
+                    return nil
+                end
+
+                Toggle.ColorpickerCount += 1
                 Data = Data or { }
 
                 local Colorpicker = {
-                    Flag = Data.Flag or Data.flag or (Data.Name or Data.name or Toggle.Name),
+                    Flag = Data.Flag or Data.flag or (Data.Name or Data.name or (Toggle.Name .. "_" .. Toggle.ColorpickerCount)),
                     Default = Data.Default or Data.default or Color3.fromRGB(255, 255, 255),
                     Callback = Data.Callback or Data.callback or function() end,
                     Alpha = Data.Alpha or Data.alpha or 0,
@@ -3327,7 +3415,7 @@ local Library = {
                 }
 
                 local NewColorpicker, ColorpickerItems = Library:CreateColorpicker({
-                    Parent = Items["SubElements"],
+                    Parent = Items["Colorpickers"],
                     Page = Colorpicker.Page,
                     Section = Colorpicker.Section,
                     Flag = Colorpicker.Flag,
@@ -3335,6 +3423,17 @@ local Library = {
                     Callback = Colorpicker.Callback,
                     Alpha = Colorpicker.Alpha
                 })
+
+                -- กันกดปุ่มสีแล้ว Toggle ทำงานพร้อมกัน (โดยเฉพาะบนมือถือ)
+                ColorpickerItems["ColorpickerButton"].Instance.ZIndex = 3
+                ColorpickerItems["ColorpickerButton"]:Connect("InputBegan", function(Input)
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                        ColorpickerJustClicked = true
+                        task.delay(0.15, function()
+                            ColorpickerJustClicked = false
+                        end)
+                    end
+                end)
 
                 return NewColorpicker
             end
@@ -3369,6 +3468,9 @@ local Library = {
             end
 
             Items["Toggle"]:Connect("MouseButton1Down", function()
+                if Library.IsSliding or ColorpickerJustClicked then
+                    return
+                end
                 Toggle:Set(not Toggle.Value)
             end)
 
@@ -3507,6 +3609,7 @@ local Library = {
             end
 
             Items["RealButton"]:Connect("MouseButton1Down", function()
+                if Library.IsSliding then return end
                 Button:Press()
             end)
 
@@ -3680,40 +3783,80 @@ local Library = {
                 Items["Text"].Instance.Text = tostring(Text)
             end
 
-            local InputChanged 
-            
+            local ActiveInput = nil
+            local InputChanged = nil
+            local ParentScroll = nil
+
+            local function FindParentScrollingFrame(Obj)
+                local Current = Obj.Parent
+                while Current do
+                    if Current:IsA("ScrollingFrame") then
+                        return Current
+                    end
+                    Current = Current.Parent
+                end
+                return nil
+            end
+
             Items["RealSlider"]:Connect("InputBegan", function(Input)
+                if Library.IsSliding then
+                    return
+                end
+
                 if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                    Items["Value"]:Tween({TextColor3 = Library.Theme.Text}, SliderInfo)
+                    ActiveInput = Input
+                    Library.IsSliding = true
                     Slider.Sliding = true
 
-                    local Value = Slider:GetSize(Input)
+                    -- ปิดการเลื่อน ScrollingFrame ชั่วคราวขณะลาก Slider
+                    ParentScroll = FindParentScrollingFrame(Items["Slider"].Instance)
+                    if ParentScroll then
+                        ParentScroll.ScrollingEnabled = false
+                    end
 
-                    Slider:Set(Value)
+                    Items["Value"]:Tween({TextColor3 = Library.Theme.Text}, SliderInfo)
+                    Slider:Set(Slider:GetSize(Input))
 
                     if InputChanged then
-                        return
+                        InputChanged:Disconnect()
+                        InputChanged = nil
                     end
 
                     InputChanged = Input.Changed:Connect(function()
-                        if Input.UserInputState == Enum.UserInputState.End then
+                        if Input.UserInputState == Enum.UserInputState.End or Input.UserInputState == Enum.UserInputState.Cancel then
                             Items["Value"]:Tween({TextColor3 = Library.Theme["Inactive Text"]}, SliderInfo)
                             Slider.Sliding = false
+                            ActiveInput = nil
 
-                            InputChanged:Disconnect()
-                            InputChanged = nil
+                            if ParentScroll then
+                                ParentScroll.ScrollingEnabled = true
+                                ParentScroll = nil
+                            end
+
+                            task.defer(function()
+                                Library.IsSliding = false
+                            end)
+
+                            if InputChanged then
+                                InputChanged:Disconnect()
+                                InputChanged = nil
+                            end
                         end
                     end)
                 end
             end)
 
             Library:Connect(UserInputService.InputChanged, function(Input)
-                if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
-                    if Slider.Sliding then
-                        local Value = Slider:GetSize(Input)
+                if not Slider.Sliding or not ActiveInput then
+                    return
+                end
 
-                        Slider:Set(Value)
+                if Input.UserInputType == Enum.UserInputType.Touch then
+                    if Input == ActiveInput then
+                        Slider:Set(Slider:GetSize(Input))
                     end
+                elseif Input.UserInputType == Enum.UserInputType.MouseMovement then
+                    Slider:Set(Slider:GetSize(Input))
                 end
             end)
 
@@ -4172,6 +4315,7 @@ local Library = {
             end)
 
             Items["RealDropdown"]:Connect("MouseButton1Down", function()
+                if Library.IsSliding then return end
                 Dropdown:SetOpen(not Dropdown.IsOpen)
             end)
 
