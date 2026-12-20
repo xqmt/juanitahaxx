@@ -1,4 +1,4 @@
-local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xqmt/juanitahaxx/refs/heads/main/Library.lua"))()
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xqmt/juanitahaxx/refs/heads/main/library.lua"))()
 
 -- EXAMPLE
 do
