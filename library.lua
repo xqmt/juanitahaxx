@@ -212,6 +212,7 @@ local Library = {
             ["Background"] = Color3.fromRGB(12, 12, 12),
             ["Inline"] = Color3.fromRGB(19, 19, 19),
             ["Accent"] = Color3.fromRGB(176, 176, 209),
+            ["Risky"] = Color3.fromRGB(255, 85, 85),
             ["Text"] = Color3.fromRGB(208, 207, 227),
             ["Inactive Text"] = Color3.fromRGB(134, 134, 134),
             ["Element"] = Color3.fromRGB(39, 39, 39),
@@ -413,25 +414,33 @@ local Library = {
     -- Custom Font
     local CustomFont = { } do
         function CustomFont:New(Name, Weight, Style, Data)
-            if not isfile(Data.Id) then 
-                writefile(Data.Id, game:HttpGet(Data.Url))
-            end
+            local Ok, Result = pcall(function()
+                local FilePath = Data.Id
+                if not isfile(FilePath) then 
+                    writefile(FilePath, game:HttpGet(Data.Url))
+                end
 
-            local FontData = {
-                name = Name,
-                faces = {
-                    {
-                        name = Name,
-                        weight = Weight,
-                        style = Style,
-                        assetId = getcustomasset(Data.Id)
+                local FontData = {
+                    name = Name,
+                    faces = {
+                        {
+                            name = Name,
+                            weight = Weight,
+                            style = Style,
+                            assetId = getcustomasset(FilePath)
+                        }
                     }
                 }
-            }
 
-            local JsonPath = `{Library.Directory .. Library.Folders.Assets}/{Name}.font`
-            writefile(JsonPath, HttpService:JSONEncode(FontData))
-            return Font.new(getcustomasset(JsonPath))
+                local JsonPath = `{Library.Directory .. Library.Folders.Assets}/{Name}.font`
+                writefile(JsonPath, HttpService:JSONEncode(FontData))
+                return Font.new(getcustomasset(JsonPath))
+            end)
+
+            if Ok and Result then
+                return Result
+            end
+            return Library.Fonts["Default"]
         end
 
         local function LoadSmallestPixel7()
@@ -472,6 +481,27 @@ local Library = {
         })
 
         Library.Fonts["Smallest Pixel 7"] = LoadSmallestPixel7()
+
+        Library.Fonts["Proggy Clean"] = CustomFont:New("ProggyClean", 400, "Regular", {
+            Id = "proggy_clean.ttf",
+            Url = "https://raw.githubusercontent.com/orelicc/allu-v3/main/assets/fonts/proggy_clean.ttf"
+        })
+
+        Library.Fonts["Inter SemiBold"] = CustomFont:New("InterSemiBold", 600, "Regular", {
+            Id = "inter_semibold.ttf",
+            Url = "https://raw.githubusercontent.com/orelicc/allu-v3/main/assets/fonts/inter_semibold.ttf"
+        })
+
+        Library.Fonts["Inter Medium"] = CustomFont:New("InterMedium", 500, "Regular", {
+            Id = "inter_medium.ttf",
+            Url = "https://raw.githubusercontent.com/orelicc/allu-v3/main/assets/fonts/inter_medium.ttf"
+        })
+
+        Library.Fonts["Inter Bold"] = CustomFont:New("InterBold", 700, "Regular", {
+            Id = "inter_bold.ttf",
+            Url = "https://raw.githubusercontent.com/orelicc/allu-v3/main/assets/fonts/inter_bold.ttf"
+        })
+
         Library.Font = Library.Fonts["Smallest Pixel 7"] or Library.Fonts["Default"]
     end
 
@@ -1362,10 +1392,10 @@ local Library = {
     })
 
     -- ธีมเริ่มต้น (สร้างไฟล์ทันทีก่อน Init เพื่อไม่ให้ Dropdown Themes ว่าง)
-    writefile(Library.Directory .. Library.Folders.Themes .. "/Sky.json", '{"AccentTheming":{"Color":"#93eeff","Alpha":0},"BackgroundTheming":{"Color":"#141718","Alpha":0},"Hovered ElementTheming":{"Color":"#444949","Alpha":0},"OutlineTheming":{"Color":"#292d2e","Alpha":0},"InlineTheming":{"Color":"#1f2324","Alpha":0},"ElementTheming":{"Color":"#2e3131","Alpha":0},"Element 2Theming":{"Color":"#454a4b","Alpha":0},"BorderTheming":{"Color":"#1a1d1d","Alpha":0},"Inactive TextTheming":{"Color":"#868686","Alpha":0},"TextTheming":{"Color":"#ffffff","Alpha":0}}')
-    writefile(Library.Directory .. Library.Folders.Themes .. "/Magma.json", '{"AccentTheming":{"Color":"#e92b1a","Alpha":0},"BackgroundTheming":{"Color":"#221c1c","Alpha":0},"Hovered ElementTheming":{"Color":"#362a2a","Alpha":0},"OutlineTheming":{"Color":"#291d1d","Alpha":0},"InlineTheming":{"Color":"#1f1717","Alpha":0},"ElementTheming":{"Color":"#292121","Alpha":0},"Element 2Theming":{"Color":"#363131","Alpha":0},"BorderTheming":{"Color":"#000000","Alpha":0},"Inactive TextTheming":{"Color":"#867979","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
-    writefile(Library.Directory .. Library.Folders.Themes .. "/Sand.json", '{"AccentTheming":{"Color":"#ffe593","Alpha":0},"BackgroundTheming":{"Color":"#2d2e25","Alpha":0},"Hovered ElementTheming":{"Color":"#47473b","Alpha":0},"OutlineTheming":{"Color":"#585344","Alpha":0},"InlineTheming":{"Color":"#3f4137","Alpha":0},"ElementTheming":{"Color":"#36362c","Alpha":0},"Element 2Theming":{"Color":"#414133","Alpha":0},"BorderTheming":{"Color":"#141403","Alpha":0},"Inactive TextTheming":{"Color":"#888784","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
-    writefile(Library.Directory .. Library.Folders.Themes .. "/Navy.json", '{"AccentTheming":{"Color":"#0066ff","Alpha":0},"BackgroundTheming":{"Color":"#1c1e24","Alpha":0},"Hovered ElementTheming":{"Color":"#282b31","Alpha":0},"InlineTheming":{"Color":"#202229","Alpha":0},"OutlineTheming":{"Color":"#252a36","Alpha":0},"BorderTheming":{"Color":"#030303","Alpha":0},"ElementTheming":{"Color":"#1d202b","Alpha":0},"Element 2Theming":{"Color":"#3e414b","Alpha":0},"Inactive TextTheming":{"Color":"#65697e","Alpha":0},"TextTheming":{"Color":"#a5a4bb","Alpha":0}}')
+    writefile(Library.Directory .. Library.Folders.Themes .. "/Sky.json", '{"AccentTheming":{"Color":"#93eeff","Alpha":0},"RiskyTheming":{"Color":"#ff5555","Alpha":0},"BackgroundTheming":{"Color":"#141718","Alpha":0},"Hovered ElementTheming":{"Color":"#444949","Alpha":0},"OutlineTheming":{"Color":"#292d2e","Alpha":0},"InlineTheming":{"Color":"#1f2324","Alpha":0},"ElementTheming":{"Color":"#2e3131","Alpha":0},"Element 2Theming":{"Color":"#454a4b","Alpha":0},"BorderTheming":{"Color":"#1a1d1d","Alpha":0},"Inactive TextTheming":{"Color":"#868686","Alpha":0},"TextTheming":{"Color":"#ffffff","Alpha":0}}')
+    writefile(Library.Directory .. Library.Folders.Themes .. "/Magma.json", '{"AccentTheming":{"Color":"#e92b1a","Alpha":0},"RiskyTheming":{"Color":"#ff5555","Alpha":0},"BackgroundTheming":{"Color":"#221c1c","Alpha":0},"Hovered ElementTheming":{"Color":"#362a2a","Alpha":0},"OutlineTheming":{"Color":"#291d1d","Alpha":0},"InlineTheming":{"Color":"#1f1717","Alpha":0},"ElementTheming":{"Color":"#292121","Alpha":0},"Element 2Theming":{"Color":"#363131","Alpha":0},"BorderTheming":{"Color":"#000000","Alpha":0},"Inactive TextTheming":{"Color":"#867979","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
+    writefile(Library.Directory .. Library.Folders.Themes .. "/Sand.json", '{"AccentTheming":{"Color":"#ffe593","Alpha":0},"RiskyTheming":{"Color":"#ff5555","Alpha":0},"BackgroundTheming":{"Color":"#2d2e25","Alpha":0},"Hovered ElementTheming":{"Color":"#47473b","Alpha":0},"OutlineTheming":{"Color":"#585344","Alpha":0},"InlineTheming":{"Color":"#3f4137","Alpha":0},"ElementTheming":{"Color":"#36362c","Alpha":0},"Element 2Theming":{"Color":"#414133","Alpha":0},"BorderTheming":{"Color":"#141403","Alpha":0},"Inactive TextTheming":{"Color":"#888784","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
+    writefile(Library.Directory .. Library.Folders.Themes .. "/Navy.json", '{"AccentTheming":{"Color":"#0066ff","Alpha":0},"RiskyTheming":{"Color":"#ff5555","Alpha":0},"BackgroundTheming":{"Color":"#1c1e24","Alpha":0},"Hovered ElementTheming":{"Color":"#282b31","Alpha":0},"InlineTheming":{"Color":"#202229","Alpha":0},"OutlineTheming":{"Color":"#252a36","Alpha":0},"BorderTheming":{"Color":"#030303","Alpha":0},"ElementTheming":{"Color":"#1d202b","Alpha":0},"Element 2Theming":{"Color":"#3e414b","Alpha":0},"Inactive TextTheming":{"Color":"#65697e","Alpha":0},"TextTheming":{"Color":"#a5a4bb","Alpha":0}}')
 
     do
         local ColorpickerInfo = TweenInfo.new(Library.ColorpickerAnimation.Time, Enum.EasingStyle[Library.ColorpickerAnimation.Style], Enum.EasingDirection[Library.ColorpickerAnimation.Direction])
@@ -3550,6 +3580,7 @@ local Library = {
                 Name = Params.Name or Params.name or "Toggle",
                 Flag = Params.Flag or Params.flag or (Params.Name or Params.name),
                 Default = Params.Default or Params.default or false,
+                Risky = Params.Risky or Params.risky or false,
                 Callback = Params.Callback or Params.callback or function() end,
 
                 Window = Self.Window,
@@ -3628,8 +3659,8 @@ local Library = {
                     Size = UDim2.new(1, 0, 1, 0),
                     BorderSizePixel = 0,
                     BackgroundTransparency = 1,
-                    BackgroundColor3 = Library.Theme["Accent"]
-                }):AddToTheme({BackgroundColor3 = 'Accent'})
+                    BackgroundColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Accent"]
+                }):AddToTheme({BackgroundColor3 = Toggle.Risky and 'Risky' or 'Accent'})
 
                 Library:Create("UIGradient", {
                     Name = "\0",
@@ -3668,12 +3699,12 @@ local Library = {
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Parent = Items["TextHolder"].Instance,
                     LayoutOrder = 1,
-                    TextColor3 = Library.Theme["Text"],
+                    TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Text"],
                     AutoButtonColor = false,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.XY
-                }):AddToTheme({TextColor3 = 'Text'})
+                }):AddToTheme({TextColor3 = Toggle.Risky and 'Risky' or 'Text'})
                 Items["Text"].Instance.Text = Toggle.Name
 
                 Library:Create("UIPadding", {
@@ -3749,12 +3780,12 @@ local Library = {
                 if Bool then 
                     Items["AccentFill"]:Tween({BackgroundTransparency = 0}, FadeInfo)
                     Items["Glow"]:Tween({ImageTransparency = Library.GlowEnabled and GLOW_TRANSPARENCY or 1}, FadeInfo)
-                    Items["Text"]:Tween({TextColor3 = Library.Theme["Text"]}, FadeInfo)
+                    Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Text"]}, FadeInfo)
                 else
                     Items["AccentFill"]:Tween({BackgroundTransparency = 1}, FadeInfo)
                     Items["Glow"]:Tween({ImageTransparency = 1}, FadeInfo)
                     Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, FadeInfo)
-                    Items["Text"]:Tween({TextColor3 = Library.Theme["Inactive Text"]}, FadeInfo)
+                    Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Inactive Text"]}, FadeInfo)
                 end
 
                 Flags[Toggle.Flag] = Bool
@@ -3857,12 +3888,16 @@ local Library = {
 
             local Button = {
                 Name = Params.Name or Params.name or "Button",
+                Risky = Params.Risky or Params.risky or false,
                 Callback = Params.Callback or Params.callback or function() end,
 
                 Window = Self.Window,
                 Page = Self.Page,
                 Section = Self,
-                Items = { }
+                Items = { },
+
+                Confirming = false,
+                ConfirmToken = 0
             }
 
             local Parent = Params.Parent or Button.Section.Items["Content"]
@@ -3925,7 +3960,7 @@ local Library = {
                     TextSize = Library.FontSize,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Parent = Items["RealButton"].Instance,
-                    TextColor3 = Library.Theme["Text"],
+                    TextColor3 = Button.Risky and Library.Theme["Risky"] or Library.Theme["Text"],
                     Text = Button.Name,
                     AutomaticSize = Enum.AutomaticSize.XY,
                     AnchorPoint = Vector2.new(0.5, 0.5),
@@ -3933,7 +3968,7 @@ local Library = {
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     ZIndex = 2
-                }):AddToTheme({TextColor3 = 'Text'})
+                }):AddToTheme({TextColor3 = Button.Risky and 'Risky' or 'Text'})
                 
                 Items["Accent"] = Library:Create("Frame", {
                     Name = "\0",
@@ -3941,8 +3976,8 @@ local Library = {
                     Size = UDim2.new(0, 0, 1, 0),
                     BorderSizePixel = 0,
                     BackgroundTransparency = 1,
-                    BackgroundColor3 = Library.Theme["Accent"]
-                }):AddToTheme({BackgroundColor3 = 'Accent'})                
+                    BackgroundColor3 = Button.Risky and Library.Theme["Risky"] or Library.Theme["Accent"]
+                }):AddToTheme({BackgroundColor3 = Button.Risky and 'Risky' or 'Accent'})                
 
                 Button.Items = Items
             end
@@ -3953,7 +3988,7 @@ local Library = {
                 Items["RealButton"]:Tween({BackgroundColor3 = Library.Theme.Element})
             end)
 
-            function Button:Press()
+            local function ExecutePress()
                 pcall(function()
                     Library:SafeCall(Button.Callback)
 
@@ -3963,12 +3998,49 @@ local Library = {
                 end)
             end
 
+            function Button:Press()
+                if Button.Risky then
+                    if not Button.Confirming then
+                        Button.Confirming = true
+                        Button.ConfirmToken += 1
+                        local MyToken = Button.ConfirmToken
+
+                        task.spawn(function()
+                            for Remaining = 3, 1, -1 do
+                                if not Button.Confirming or Button.ConfirmToken ~= MyToken or not Items["Text"].Instance or not Items["Text"].Instance.Parent then
+                                    return
+                                end
+                                Items["Text"].Instance.Text = string.format("are you sure (%ds left)", Remaining)
+                                task.wait(1)
+                            end
+
+                            if Button.ConfirmToken == MyToken then
+                                Button.Confirming = false
+                                if Items["Text"].Instance and Items["Text"].Instance.Parent then
+                                    Items["Text"].Instance.Text = Button.Name
+                                end
+                            end
+                        end)
+                        return
+                    else
+                        Button.Confirming = false
+                        Button.ConfirmToken += 1
+                        Items["Text"].Instance.Text = Button.Name
+                    end
+                end
+
+                ExecutePress()
+            end
+
             function Button:SetVisibility(Bool)
                 Items["Button"].Instance.Visible = Bool
             end
 
             function Button:SetText(Text)
-                Items["Text"].Instance.Text = tostring(Text)
+                Button.Name = tostring(Text)
+                if not Button.Confirming then
+                    Items["Text"].Instance.Text = Button.Name
+                end
             end
 
             Items["RealButton"]:Connect("MouseButton1Down", function()
@@ -5622,7 +5694,14 @@ local Library = {
                     MenuSection:Dropdown({
                         Name = "Font",
                         Flag = "MenuFont",
-                        Items = { "Default", "Smallest Pixel 7" },
+                        Items = {
+                            "Default",
+                            "Smallest Pixel 7",
+                            "Proggy Clean",
+                            "Inter SemiBold",
+                            "Inter Medium",
+                            "Inter Bold"
+                        },
                         Default = "Smallest Pixel 7",
                         Callback = function(Value)
                             Library:SetFont(Value)
@@ -5724,6 +5803,7 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Load",
+                        Risky = true,
                         Callback = function()
                             if ConfigSelected then 
                                 if not isfile(ConfigsFolder .. ConfigSelected .. ".json") then
@@ -5744,6 +5824,7 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Delete",
+                        Risky = true,
                         Callback = function()
                             if ConfigSelected then 
                                 if not isfile(ConfigsFolder .. ConfigSelected .. ".json") then
@@ -5760,6 +5841,7 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Overwrite",
+                        Risky = true,
                         Callback = function()
                             if ConfigSelected then 
                                 if not isfile(ConfigsFolder .. ConfigSelected .. ".json") then
