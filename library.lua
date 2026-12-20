@@ -1603,7 +1603,7 @@ local Library = {
                     Size = UDim2.new(1, 0, 1, 0),
                     BackgroundColor3 = Color3.fromRGB(255, 57, 83),
                     BorderSizePixel = 0,
-                    ZIndex = Library.ZIndexOrder.ColorpickerWindow
+                    ZIndex = Library.ZIndexOrder.ColorpickerWindow + 1
                 })
                 
                 Items["AlphaGradient"] = Library:Create("UIGradient", {
@@ -1622,7 +1622,7 @@ local Library = {
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     Size = UDim2.new(1, 0, 0, 1),
                     BorderSizePixel = 0,
-                    ZIndex = Library.ZIndexOrder.ColorpickerWindow + 1
+                    ZIndex = Library.ZIndexOrder.ColorpickerWindow + 2
                 })
                 
                 Library:Create("UIStroke", {
@@ -1755,7 +1755,7 @@ local Library = {
                     Parent = Items["Palette"].Instance,
                     Size = UDim2.new(1, 0, 1, 0),
                     BorderSizePixel = 0,
-                    ZIndex = Library.ZIndexOrder.ColorpickerWindow
+                    ZIndex = Library.ZIndexOrder.ColorpickerWindow + 1
                 })
                 
                 Library:Create("UIGradient", {
@@ -1772,7 +1772,7 @@ local Library = {
                     Parent = Items["Palette"].Instance,
                     Size = UDim2.new(1, 0, 1, 0),
                     BorderSizePixel = 0,
-                    ZIndex = Library.ZIndexOrder.ColorpickerWindow,
+                    ZIndex = Library.ZIndexOrder.ColorpickerWindow + 1,
                     BackgroundColor3 = Color3.fromRGB(0, 0, 0)
                 })
                 
@@ -1792,7 +1792,7 @@ local Library = {
                     Size = UDim2.new(0, 1, 0, 1),
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     BorderSizePixel = 0,
-                    ZIndex = Library.ZIndexOrder.ColorpickerWindow + 1
+                    ZIndex = Library.ZIndexOrder.ColorpickerWindow + 2
                 })
                 
                 Library:Create("UIStroke", {
@@ -3915,6 +3915,9 @@ local Library = {
                 })
 
                 ColorpickerItems["ColorpickerButton"].Instance.ZIndex = 3
+                ColorpickerItems["ButtonChecker"].Instance.ZIndex = 4
+                ColorpickerItems["ColorpickerFill"].Instance.ZIndex = 5
+                ColorpickerItems["Glow"].Instance.ZIndex = 2
 
                 return NewColorpicker
             end
