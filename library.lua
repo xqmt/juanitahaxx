@@ -90,6 +90,8 @@ local Library = {
 
     DarkBackdropEnabled = true,
     BlurBackdropEnabled = true,
+    RightImageEnabled = true,
+    RightImageId = "rbxassetid://6029829105",
     BackdropHolder = nil,
     BackdropFrame = nil,
     BlurEffect = nil,
@@ -534,6 +536,32 @@ local Library = {
                         Library.BlurEffect.Enabled = false
                     end
                 end)
+            end
+        end
+    end
+
+    Library.SetRightImage = function(Self, Bool)
+        Library.RightImageEnabled = Bool
+        local Window = Library.CurrentWindow
+        if not Window or not Window.Items or not Window.Items["RightImage"] then return end
+
+        local RightImg = Window.Items["RightImage"]
+        local ShouldShow = Bool and Window.IsOpen
+        local Info = TweenInfo.new(ShouldShow and 0.24 or 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
+        if ShouldShow then
+            RightImg.Instance.Visible = true
+            RightImg:Tween({ ImageTransparency = 0 }, Info)
+        else
+            local Tw = RightImg:Tween({ ImageTransparency = 1 }, Info)
+            if Tw then
+                Tw.Completed:Once(function()
+                    if Library and RightImg and RightImg.Instance and not Library.RightImageEnabled then
+                        RightImg.Instance.Visible = false
+                    end
+                end)
+            else
+                RightImg.Instance.Visible = false
             end
         end
     end
@@ -2988,6 +3016,21 @@ local Library = {
                     ClipsDescendants = true,
                     Size = UDim2.new(1, 0, 1, -30),
                     BorderSizePixel = 0
+                })
+
+                Items["RightImage"] = Library:Create("ImageLabel", {
+                    Name = "\0",
+                    Parent = Items["Outline"].Instance,
+                    Image = Library.RightImageId,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    ScaleType = Enum.ScaleType.Fit,
+                    AnchorPoint = Vector2.new(0, 1),
+                    Position = UDim2.new(1, 8, 1, 0),
+                    Size = UDim2.new(0, 220, 1, 0),
+                    ZIndex = 1,
+                    ImageTransparency = Library.RightImageEnabled and 0 or 1,
+                    Visible = Library.RightImageEnabled
                 })
 
                 Window.Items = Items
@@ -5472,6 +5515,15 @@ local Library = {
                         Default = true,
                         Callback = function(Value)
                             Library:SetBlurBackdrop(Value)
+                        end
+                    })
+
+                    MenuSection:Toggle({
+                        Name = "Right Image",
+                        Flag = "MenuRightImage",
+                        Default = true,
+                        Callback = function(Value)
+                            Library:SetRightImage(Value)
                         end
                     })
 
