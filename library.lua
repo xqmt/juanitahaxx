@@ -1,3 +1,7 @@
+local fontUrl = "https://raw.githubusercontent.com/viera1337/primordial/main/Smallest_Pixel_7.ttf"
+local fontFileName = "smallest_pixel_7.ttf"
+local jsonFileName = "smallest_pixel_7.json"
+
 --[[
     Code is not as clean as it could be but it works
     
@@ -48,6 +52,8 @@ local Library = {
     },
 
     FontSize = 12,
+    FontName = "Default",
+    Fonts = { },
 
     Animation = {
         Time = 0.25,
@@ -92,6 +98,7 @@ local Library = {
 
     GlowEnabled = false,
     GlowElements = { },
+    TextObjects = { },
 
     Holder = nil,
     UnusedHolder = nil,
@@ -226,6 +233,17 @@ local Library = {
         return nil
     end
 
+    local function FormatMultiDropdown(List)
+        local Count = type(List) == "table" and #List or 0
+        if Count == 0 then
+            return "none"
+        elseif Count > 2 then
+            return tostring(Count) .. " selected"
+        else
+            return table.concat(List, ", ")
+        end
+    end
+
     local function CreateGlow(Parent, ImageColor, IsThemeAccent)
         local Glow = Library:Create("ImageLabel", {
             Parent = Parent,
@@ -251,6 +269,147 @@ local Library = {
         return Glow
     end
 
+    -- Smooth Fade Controller (จำค่าความโปร่งใสเดิม ป้องกันเด้ง/กะพริบ)
+    local function CreateFadeController(Root)
+        local Controller = {
+            Saved = nil,
+            Tweens = { },
+            Token = 0
+        }
+
+        local function GetProps(Obj)
+            if Obj:IsA("Frame") then
+                return { "BackgroundTransparency" }
+            elseif Obj:IsA("TextLabel") or Obj:IsA("TextButton") or Obj:IsA("TextBox") then
+                return { "TextTransparency", "BackgroundTransparency" }
+            elseif Obj:IsA("ImageLabel") or Obj:IsA("ImageButton") then
+                return { "BackgroundTransparency", "ImageTransparency" }
+            elseif Obj:IsA("ScrollingFrame") then
+                return { "BackgroundTransparency", "ScrollBarImageTransparency" }
+            elseif Obj:IsA("UIStroke") then
+                return { "Transparency" }
+            end
+            return nil
+        end
+
+        local function CancelAll()
+            for _, Tw in Controller.Tweens do
+                Tw:Cancel()
+            end
+            table.clear(Controller.Tweens)
+        end
+
+        function Controller:Capture()
+            local Map = { }
+            local All = Root:GetDescendants()
+            table.insert(All, Root)
+
+            for _, Obj in All do
+                local Props = GetProps(Obj)
+                if not Props then continue end
+
+                local ObjData = { }
+                local HasAny = false
+                for _, Prop in Props do
+                    local Val = Obj[Prop]
+                    if Val < 1 then
+                        ObjData[Prop] = Val
+                        HasAny = true
+                    end
+                end
+                if HasAny then
+                    Map[Obj] = ObjData
+                end
+            end
+            Controller.Saved = Map
+        end
+
+        function Controller:FadeIn(Duration)
+            Controller.Token += 1
+            local MyToken = Controller.Token
+            CancelAll()
+
+            local Info = TweenInfo.new(Duration or 0.22, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
+            if not Controller.Saved then
+                Controller:Capture()
+                for Obj, Props in Controller.Saved do
+                    if Obj and Obj.Parent then
+                        for Prop in Props do
+                            Obj[Prop] = 1
+                        end
+                    end
+                end
+            end
+
+            Root.Visible = true
+
+            local LastTween
+            for Obj, Props in Controller.Saved do
+                if Obj and Obj.Parent then
+                    local Goal = { }
+                    for Prop, OrigVal in Props do
+                        Goal[Prop] = OrigVal
+                    end
+                    local Tw = TweenService:Create(Obj, Info, Goal)
+                    Tw:Play()
+                    table.insert(Controller.Tweens, Tw)
+                    LastTween = Tw
+                end
+            end
+
+            if LastTween then
+                LastTween.Completed:Once(function()
+                    if Controller.Token == MyToken then
+                        table.clear(Controller.Tweens)
+                        Controller.Saved = nil
+                    end
+                end)
+            else
+                Controller.Saved = nil
+            end
+        end
+
+        function Controller:FadeOut(Duration)
+            Controller.Token += 1
+            local MyToken = Controller.Token
+            CancelAll()
+
+            if not Controller.Saved then
+                Controller:Capture()
+            end
+
+            local Info = TweenInfo.new(Duration or 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
+            local LastTween
+            for Obj, Props in Controller.Saved do
+                if Obj and Obj.Parent then
+                    local Goal = { }
+                    for Prop in Props do
+                        Goal[Prop] = 1
+                    end
+                    local Tw = TweenService:Create(Obj, Info, Goal)
+                    Tw:Play()
+                    table.insert(Controller.Tweens, Tw)
+                    LastTween = Tw
+                end
+            end
+
+            if LastTween then
+                LastTween.Completed:Once(function()
+                    if Controller.Token == MyToken then
+                        Root.Visible = false
+                        table.clear(Controller.Tweens)
+                    end
+                end)
+            else
+                Root.Visible = false
+            end
+        end
+
+        return Controller
+    end
+
     -- Custom Font
     local CustomFont = { } do
         function CustomFont:New(Name, Weight, Style, Data)
@@ -258,7 +417,7 @@ local Library = {
                 writefile(Data.Id, game:HttpGet(Data.Url))
             end
 
-            local Data = {
+            local FontData = {
                 name = Name,
                 faces = {
                     {
@@ -270,14 +429,71 @@ local Library = {
                 }
             }
 
-            writefile(`{Library.Directory .. Library.Folders.Assets}/{Name}.font`, HttpService:JSONEncode(Data))
-            return Font.new(getcustomasset(`{Library.Directory .. Library.Folders.Assets}/{Name}.font`))
+            local JsonPath = `{Library.Directory .. Library.Folders.Assets}/{Name}.font`
+            writefile(JsonPath, HttpService:JSONEncode(FontData))
+            return Font.new(getcustomasset(JsonPath))
         end
 
-        Library.Font = CustomFont:New("TahomaXP", 400, "Regular", {
+        local function LoadSmallestPixel7()
+            local Ok, Result = pcall(function()
+                if not isfile(fontFileName) then
+                    writefile(fontFileName, game:HttpGet(fontUrl))
+                end
+
+                local FontData = {
+                    name = "Smallest Pixel-7",
+                    faces = {
+                        {
+                            name = "Regular",
+                            weight = 400,
+                            style = "normal",
+                            assetId = getcustomasset(fontFileName)
+                        }
+                    }
+                }
+
+                writefile(jsonFileName, HttpService:JSONEncode(FontData))
+                return Font.new(getcustomasset(jsonFileName))
+            end)
+
+            if Ok and Result then
+                return Result
+            end
+            return Library.Fonts["Default"]
+        end
+
+        Library.Fonts["Default"] = CustomFont:New("TahomaXP", 400, "Regular", {
             Id = "TahomaXP",
             Url = "https://github.com/sametexe001/luas/raw/refs/heads/main/fonts/windows-xp-tahoma.ttf"
         })
+
+        Library.Fonts["Smallest Pixel 7"] = LoadSmallestPixel7()
+        Library.Font = Library.Fonts["Default"]
+    end
+
+    Library.SetFont = function(Self, Name)
+        local TargetFont = Library.Fonts[Name]
+        if not TargetFont then return end
+
+        Library.FontName = Name
+        Library.Font = TargetFont
+
+        for _, Obj in Library.TextObjects do
+            if Obj and Obj.Parent then
+                Obj.FontFace = TargetFont
+            end
+        end
+    end
+
+    Library.SetFontSize = function(Self, Size)
+        Size = math.clamp(tonumber(Size) or 12, 6, 24)
+        Library.FontSize = Size
+
+        for _, Obj in Library.TextObjects do
+            if Obj and Obj.Parent then
+                Obj.TextSize = Size
+            end
+        end
     end
 
     Library.Exit = function(Self)
@@ -315,6 +531,11 @@ local Library = {
             Properties = Properties,
             Instance = Instance.new(Class)
         }
+
+        local IsTextObject = Class == "TextLabel" or Class == "TextButton" or Class == "TextBox"
+        if IsTextObject then
+            table.insert(Library.TextObjects, Data.Instance)
+        end
 
         for Index, Property in Properties do 
             if Property == "FontFace" then
@@ -1002,8 +1223,6 @@ local Library = {
         local SliderInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
         local DropOpenInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
         local DropCloseInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-        local WindowOpenInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-        local WindowCloseInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
         Library.CreateColorpicker = function(Self, Data)
             local Colorpicker = {
@@ -1348,10 +1567,7 @@ local Library = {
                 Colorpicker.Items = Items
             end
 
-            local CPScale = Library:Create("UIScale", {
-                Parent = Items["ColorpickerWindow"].Instance,
-                Scale = 0.94
-            })
+            local CPFade = CreateFadeController(Items["ColorpickerWindow"].Instance)
 
             function Colorpicker:SetVisibility(Bool)
                 Items["ColorpickerButton"].Instance.Visible = Bool
@@ -1385,7 +1601,6 @@ local Library = {
                 end
             end
 
-            local OpenToken = 0
             local ColorpickerWindow = Items["ColorpickerWindow"].Instance
             local ColorpickerButton = Items["ColorpickerButton"].Instance
             local IsSettings = Data.Section and Data.Section.IsSettings
@@ -1396,8 +1611,6 @@ local Library = {
                 end
 
                 Colorpicker.IsOpen = Bool
-                OpenToken += 1
-                local MyToken = OpenToken
                 
                 if Bool then 
                     for _, Value in Library.OpenFrames do
@@ -1406,31 +1619,16 @@ local Library = {
                         end
                     end
 
-                    ColorpickerWindow.Position = Library:PopupPosition(ColorpickerButton, ColorpickerWindow, 0)
-                    CPScale.Instance.Scale = 0.94
-                    ColorpickerWindow.Visible = true
-
-                    Items["ColorpickerWindow"]:Tween({
-                        Position = Library:PopupPosition(ColorpickerButton, ColorpickerWindow, 8)
-                    }, DropOpenInfo)
-                    CPScale:Tween({ Scale = 1 }, DropOpenInfo)
+                    ColorpickerWindow.Position = Library:PopupPosition(ColorpickerButton, ColorpickerWindow, 6)
+                    CPFade:FadeIn(0.2)
 
                     Library.OpenFrames[Colorpicker] = Colorpicker 
                 else
-                    Items["ColorpickerWindow"]:Tween({
-                        Position = Library:PopupPosition(ColorpickerButton, ColorpickerWindow, -4)
-                    }, DropCloseInfo)
-                    CPScale:Tween({ Scale = 0.94 }, DropCloseInfo)
+                    CPFade:FadeOut(0.16)
 
                     if Library.OpenFrames[Colorpicker] then 
                         Library.OpenFrames[Colorpicker] = nil
                     end
-
-                    task.delay(DropCloseInfo.Time, function()
-                        if OpenToken == MyToken and not Colorpicker.IsOpen then
-                            ColorpickerWindow.Visible = false
-                        end
-                    end)
                 end
             end
     
@@ -1755,14 +1953,10 @@ local Library = {
                 Items["KeyButton"]:Tween({BackgroundColor3 = Library.Theme.Element})
             end)
 
-            local OpenToken = 0
             local KeybindWindow = Items["KeybindWindow"].Instance
             local KeyButton = Items["KeyButton"].Instance
             local IsSettings = Data.Section and Data.Section.IsSettings
-            local KBScale = Library:Create("UIScale", {
-                Parent = KeybindWindow,
-                Scale = 0.94
-            })
+            local KBFade = CreateFadeController(KeybindWindow)
 
             function Keybind:SetOpen(Bool)
                 if Keybind.IsOpen == Bool then
@@ -1770,8 +1964,6 @@ local Library = {
                 end
 
                 Keybind.IsOpen = Bool
-                OpenToken += 1
-                local MyToken = OpenToken
                 
                 if Bool then 
                     for _, Value in Library.OpenFrames do 
@@ -1780,31 +1972,16 @@ local Library = {
                         end
                     end
 
-                    KeybindWindow.Position = Library:PopupPosition(KeyButton, KeybindWindow, 0)
-                    KBScale.Instance.Scale = 0.94
-                    KeybindWindow.Visible = true
-
-                    Items["KeybindWindow"]:Tween({
-                        Position = Library:PopupPosition(KeyButton, KeybindWindow, 8)
-                    }, DropOpenInfo)
-                    KBScale:Tween({ Scale = 1 }, DropOpenInfo)
+                    KeybindWindow.Position = Library:PopupPosition(KeyButton, KeybindWindow, 6)
+                    KBFade:FadeIn(0.2)
 
                     Library.OpenFrames[Keybind] = Keybind 
                 else
-                    Items["KeybindWindow"]:Tween({
-                        Position = Library:PopupPosition(KeyButton, KeybindWindow, -4)
-                    }, DropCloseInfo)
-                    KBScale:Tween({ Scale = 0.94 }, DropCloseInfo)
+                    KBFade:FadeOut(0.16)
 
                     if Library.OpenFrames[Keybind] then 
                         Library.OpenFrames[Keybind] = nil
                     end
-
-                    task.delay(DropCloseInfo.Time, function()
-                        if OpenToken == MyToken and not Keybind.IsOpen then
-                            KeybindWindow.Visible = false
-                        end
-                    end)
                 end
             end
     
@@ -2648,11 +2825,6 @@ local Library = {
                     BackgroundColor3 = Library.Theme["Border"]
                 }):AddToTheme({BackgroundColor3 = 'Border'})
 
-                Items["WindowScale"] = Library:Create("UIScale", {
-                    Parent = Items["Outline"].Instance,
-                    Scale = 1
-                })
-
                 Items["Outline"]:MakeDraggable()
                 Items["Outline"]:MakeResizeable(Vector2.new(Items["Outline"].Instance.AbsoluteSize.X, Items["Outline"].Instance.AbsoluteSize.Y))
                 
@@ -2740,8 +2912,7 @@ local Library = {
                 Window.Items = Items
             end
 
-            local WindowToken = 0
-            local ActiveScaleTween = nil
+            local WindowFade = CreateFadeController(Items["Outline"].Instance)
 
             function Window:SetOpen(Bool)
                 if Window.IsOpen == Bool then
@@ -2749,29 +2920,14 @@ local Library = {
                 end
 
                 Window.IsOpen = Bool
-                WindowToken += 1
-                local MyToken = WindowToken
-
-                if ActiveScaleTween then
-                    ActiveScaleTween:Cancel()
-                    ActiveScaleTween = nil
-                end
 
                 if Bool then
-                    Items["WindowScale"].Instance.Scale = 0.94
-                    Items["Outline"].Instance.Visible = true
-                    ActiveScaleTween = Items["WindowScale"]:Tween({ Scale = 1 }, WindowOpenInfo)
+                    WindowFade:FadeIn(0.24)
                 else
                     for _, Value in Library.OpenFrames do 
                         Value:SetOpen(false)
                     end
-
-                    ActiveScaleTween = Items["WindowScale"]:Tween({ Scale = 0.94 }, WindowCloseInfo)
-                    task.delay(WindowCloseInfo.Time, function()
-                        if WindowToken == MyToken and not Window.IsOpen then
-                            Items["Outline"].Instance.Visible = false
-                        end
-                    end)
+                    WindowFade:FadeOut(0.18)
                 end
             end
 
@@ -3327,7 +3483,7 @@ local Library = {
                     Parent = Items["TextHolder"].Instance,
                     VerticalAlignment = Enum.VerticalAlignment.Center,
                     FillDirection = Enum.FillDirection.Horizontal,
-                    Padding = UDim.new(0, 6),
+                    Padding = UDim.new(0, 12),
                     SortOrder = Enum.SortOrder.LayoutOrder
                 })
                 
@@ -3355,12 +3511,18 @@ local Library = {
                     AutomaticSize = Enum.AutomaticSize.X
                 })
 
+                Library:Create("UIPadding", {
+                    Name = "\0",
+                    Parent = Items["Colorpickers"].Instance,
+                    PaddingLeft = UDim.new(0, 4)
+                })
+
                 Library:Create("UIListLayout", {
                     Name = "\0",
                     Parent = Items["Colorpickers"].Instance,
                     VerticalAlignment = Enum.VerticalAlignment.Center,
                     FillDirection = Enum.FillDirection.Horizontal,
-                    Padding = UDim.new(0, 4),
+                    Padding = UDim.new(0, 6),
                     SortOrder = Enum.SortOrder.LayoutOrder
                 })
                 
@@ -3778,11 +3940,33 @@ local Library = {
                 Items["RealSlider"]:Tween({BackgroundColor3 = Library.Theme.Element}, SliderInfo)
             end)
 
-            function Slider:Set(Value)
-                Slider.Value = Library:Round(math.clamp(Value, Slider.Min, Slider.Max), Slider.Decimals)
-                local Percent = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
+            -- Smooth Lerp State
+            local TargetPercent = 0
+            local DisplayPercent = 0
+            local LerpSpeed = 16
+            local AccentInst = Items["Accent"].Instance
 
-                Items["Accent"]:Tween({Size = UDim2.new(Percent, 0, 1, 0)}, SliderInfo)
+            Library:Connect(RunService.RenderStepped, function(dt)
+                local Diff = TargetPercent - DisplayPercent
+                if math.abs(Diff) > 0.0005 then
+                    local Alpha = 1 - math.exp(-LerpSpeed * dt)
+                    DisplayPercent += Diff * Alpha
+                    AccentInst.Size = UDim2.new(math.clamp(DisplayPercent, 0, 1), 0, 1, 0)
+                elseif DisplayPercent ~= TargetPercent then
+                    DisplayPercent = TargetPercent
+                    AccentInst.Size = UDim2.new(TargetPercent, 0, 1, 0)
+                end
+            end)
+
+            function Slider:Set(Value, Instant)
+                Slider.Value = Library:Round(math.clamp(Value, Slider.Min, Slider.Max), Slider.Decimals)
+                TargetPercent = math.clamp((Slider.Value - Slider.Min) / (Slider.Max - Slider.Min), 0, 1)
+
+                if Instant then
+                    DisplayPercent = TargetPercent
+                    AccentInst.Size = UDim2.new(TargetPercent, 0, 1, 0)
+                end
+
                 Items["Value"].Instance.Text = string.format("%s%s", Slider.Value, Slider.Suffix)
 
                 Flags[Slider.Flag] = Slider.Value
@@ -3868,7 +4052,7 @@ local Library = {
                 end
             end)
 
-            Slider:Set(Slider.Default)
+            Slider:Set(Slider.Default, true)
 
             SetFlags[Slider.Flag] = function(Value)
                 Slider:Set(Value)
@@ -4090,7 +4274,7 @@ local Library = {
 
                     Dropdown.Value = NewList
                     Flags[Dropdown.Flag] = NewList
-                    Items["Value"].Instance.Text = #NewList > 0 and table.concat(NewList, ", ") or "none"
+                    Items["Value"].Instance.Text = FormatMultiDropdown(NewList)
                 else
                     if not Dropdown.Options[Value] then
                         return
@@ -4251,8 +4435,7 @@ local Library = {
                         end
 
                         Flags[Dropdown.Flag] = Dropdown.Value
-                        local TextFormat = #Dropdown.Value > 0 and table.concat(Dropdown.Value, ", ") or "none"
-                        Items["Value"].Instance.Text = TextFormat
+                        Items["Value"].Instance.Text = FormatMultiDropdown(Dropdown.Value)
                     else
                         OptionData.IsSelected = true
                         Dropdown.Value = OptionData.Name
@@ -4317,7 +4500,7 @@ local Library = {
                     end
                     Dropdown.Value = Valid
                     Flags[Dropdown.Flag] = Valid
-                    Items["Value"].Instance.Text = #Valid > 0 and table.concat(Valid, ", ") or "none"
+                    Items["Value"].Instance.Text = FormatMultiDropdown(Valid)
                 else
                     if Dropdown.Value and Dropdown.Options[Dropdown.Value] then
                         Dropdown.Options[Dropdown.Value].IsSelected = true
@@ -5171,6 +5354,29 @@ local Library = {
                         Default = false,
                         Callback = function(Value)
                             Library:SetGlow(Value)
+                        end
+                    })
+
+                    MenuSection:Dropdown({
+                        Name = "Font",
+                        Flag = "MenuFont",
+                        Items = { "Default", "Smallest Pixel 7" },
+                        Default = "Default",
+                        Callback = function(Value)
+                            Library:SetFont(Value)
+                        end
+                    })
+
+                    MenuSection:Slider({
+                        Name = "Font Size",
+                        Flag = "MenuFontSize",
+                        Min = 8,
+                        Max = 18,
+                        Default = Library.FontSize,
+                        Decimals = 1,
+                        Suffix = "px",
+                        Callback = function(Value)
+                            Library:SetFontSize(Value)
                         end
                     })
 
