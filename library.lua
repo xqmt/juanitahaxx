@@ -14,6 +14,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local TweenService = game:GetService("TweenService")
 local GuiService = game:GetService("GuiService")
+local TextService = game:GetService("TextService")
 local Lighting = game:GetService("Lighting")
 local CoreGui = cloneref(game:GetService("CoreGui"))
 
@@ -264,7 +265,7 @@ local Library = {
         return Glow
     end
 
-    -- Smooth Fade Controller (จำค่าความโปร่งใสเดิม ป้องกันเด้ง/กะพริบ)
+    -- Smooth Fade Controller
     local function CreateFadeController(Root)
         local Controller = {
             Saved = nil,
@@ -1291,7 +1292,7 @@ local Library = {
         ResetOnSpawn = false
     })
 
-    -- ธีมเริ่มต้น (สร้างไฟล์ทันทีก่อน Init เพื่อไม่ให้ Dropdown Themes ว่าง)
+    -- ธีมเริ่มต้น
     writefile(Library.Directory .. Library.Folders.Themes .. "/Sky.json", '{"AccentTheming":{"Color":"#93eeff","Alpha":0},"BackgroundTheming":{"Color":"#141718","Alpha":0},"Hovered ElementTheming":{"Color":"#444949","Alpha":0},"OutlineTheming":{"Color":"#292d2e","Alpha":0},"InlineTheming":{"Color":"#1f2324","Alpha":0},"ElementTheming":{"Color":"#2e3131","Alpha":0},"Element 2Theming":{"Color":"#454a4b","Alpha":0},"BorderTheming":{"Color":"#1a1d1d","Alpha":0},"Inactive TextTheming":{"Color":"#868686","Alpha":0},"TextTheming":{"Color":"#ffffff","Alpha":0}}')
     writefile(Library.Directory .. Library.Folders.Themes .. "/Magma.json", '{"AccentTheming":{"Color":"#e92b1a","Alpha":0},"BackgroundTheming":{"Color":"#221c1c","Alpha":0},"Hovered ElementTheming":{"Color":"#362a2a","Alpha":0},"OutlineTheming":{"Color":"#291d1d","Alpha":0},"InlineTheming":{"Color":"#1f1717","Alpha":0},"ElementTheming":{"Color":"#292121","Alpha":0},"Element 2Theming":{"Color":"#363131","Alpha":0},"BorderTheming":{"Color":"#000000","Alpha":0},"Inactive TextTheming":{"Color":"#867979","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
     writefile(Library.Directory .. Library.Folders.Themes .. "/Sand.json", '{"AccentTheming":{"Color":"#ffe593","Alpha":0},"BackgroundTheming":{"Color":"#2d2e25","Alpha":0},"Hovered ElementTheming":{"Color":"#47473b","Alpha":0},"OutlineTheming":{"Color":"#585344","Alpha":0},"InlineTheming":{"Color":"#3f4137","Alpha":0},"ElementTheming":{"Color":"#36362c","Alpha":0},"Element 2Theming":{"Color":"#414133","Alpha":0},"BorderTheming":{"Color":"#141403","Alpha":0},"Inactive TextTheming":{"Color":"#888784","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
@@ -2952,31 +2953,37 @@ local Library = {
                     SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79))
                 }):AddToTheme({ImageColor3 = 'Accent'})
                 
-                Items["Pages"] = Library:Create("Frame", {
+                local TitleEndX = 8 + (#Window.Name * 7) + 12
+
+                Items["Pages"] = Library:Create("ScrollingFrame", {
                     Name = "\0",
                     Parent = Items["Background"].Instance,
-                    AnchorPoint = Vector2.new(1, 0),
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(1, 0, 0, 0),
-                    Size = UDim2.new(0, 0, 0, 30),
+                    Position = UDim2.new(0, TitleEndX, 0, 0),
+                    Size = UDim2.new(1, -(TitleEndX + 4), 0, 30),
                     BorderSizePixel = 0,
-                    AutomaticSize = Enum.AutomaticSize.X
+                    CanvasSize = UDim2.new(0, 0, 0, 0),
+                    AutomaticCanvasSize = Enum.AutomaticSize.X,
+                    ScrollingDirection = Enum.ScrollingDirection.X,
+                    ScrollBarThickness = 0,
+                    ClipsDescendants = true
                 })
                 
                 Library:Create("UIPadding", {
                     Name = "\0",
                     Parent = Items["Pages"].Instance,
-                    PaddingBottom = UDim.new(0, 4),
+                    PaddingBottom = UDim.new(0, 2),
                     PaddingRight = UDim.new(0, 8),
-                    PaddingLeft = UDim.new(0, 8)
+                    PaddingLeft = UDim.new(0, 4)
                 })
                 
                 Library:Create("UIListLayout", {
                     Name = "\0",
                     Parent = Items["Pages"].Instance,
                     VerticalAlignment = Enum.VerticalAlignment.Center,
+                    HorizontalAlignment = Enum.HorizontalAlignment.Right,
                     FillDirection = Enum.FillDirection.Horizontal,
-                    Padding = UDim.new(0, 8),
+                    Padding = UDim.new(0, 10),
                     SortOrder = Enum.SortOrder.LayoutOrder
                 })
 
@@ -3207,21 +3214,50 @@ local Library = {
                 Debounce = false
             }
 
+            local TabIndex = #Page.Window.Pages + 1
+
             local Items = { } do 
                 Items["Inactive"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
                     TextSize = Library.FontSize,
-                    TextXAlignment = Enum.TextXAlignment.Left,
+                    TextXAlignment = Enum.TextXAlignment.Center,
                     Parent = Page.Window.Items["Pages"].Instance,
                     TextColor3 = Library.Theme["Inactive Text"],
                     Text = Page.Name,
                     AutoButtonColor = false,
-                    Size = UDim2.new(0, 0, 0, 20),
+                    LayoutOrder = TabIndex,
+                    Size = UDim2.new(0, 40, 0, 20),
                     BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    AutomaticSize = Enum.AutomaticSize.X
-                }):AddToTheme({TextColor3 = 'Inactive Text'})         
+                    BorderSizePixel = 0
+                }):AddToTheme({TextColor3 = 'Inactive Text'})
+
+                local function UpdateTabWidth()
+                    local Btn = Items["Inactive"].Instance
+                    if not Btn or not Btn.Parent then return end
+                    local Bounds = Btn.TextBounds.X
+                    if Bounds <= 0 then
+                        local TBParams = Instance.new("GetTextBoundsParams")
+                        TBParams.Text = Btn.Text
+                        TBParams.Font = Btn.FontFace
+                        TBParams.Size = Btn.TextSize
+                        TBParams.Width = 1000
+                        local Ok, Res = pcall(function()
+                            return TextService:GetTextBoundsAsync(TBParams)
+                        end)
+                        Bounds = (Ok and Res) and Res.X or (#Btn.Text * 6)
+                    end
+                    Btn.Size = UDim2.new(0, math.ceil(Bounds) + 4, 0, 20)
+                end
+
+                UpdateTabWidth()
+                Library:Connect(Items["Inactive"].Instance:GetPropertyChangedSignal("TextBounds"), UpdateTabWidth)
+                Library:Connect(Items["Inactive"].Instance:GetPropertyChangedSignal("TextSize"), function()
+                    task.defer(UpdateTabWidth)
+                end)
+                Library:Connect(Items["Inactive"].Instance:GetPropertyChangedSignal("FontFace"), function()
+                    task.defer(UpdateTabWidth)
+                end)
                 
                 Items["Page"] = Library:Create("Frame", {
                     Name = "\0",
@@ -3326,9 +3362,9 @@ local Library = {
                 if Old then 
                     Old.Items["Inactive"]:ChangeItemTheme({TextColor3 = "Inactive Text"})
                     Old.Items["Inactive"]:Tween({TextColor3 = Library.Theme["Inactive Text"]})
-                    Old.Items["Page"]:Tween({Position = UDim2.new(-0.08, 0, 0, 0)}, PageInfo)
                     Old.Items["Page"].Instance.Visible = false
                     Old.Items["Page"].Instance.Parent = Library.UnusedHolder.Instance
+                    Old.Items["Page"].Instance.Position = UDim2.new(0, 0, 0, 0)
                     Old.Active = false
                 end
 
