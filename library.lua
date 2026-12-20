@@ -4036,7 +4036,7 @@ local Library = {
                         Parent = SItems["Liner"].Instance,
                         ImageColor3 = Library.Theme["Accent"],
                         ScaleType = Enum.ScaleType.Slice,
-                        ImageTransparency = 0.800000011920929,
+                        ImageTransparency = Library.GlowEnabled and GLOW_TRANSPARENCY or 1,
                         Size = UDim2.new(1, 14, 1, 14),
                         AnchorPoint = Vector2.new(0.5, 0.5),
                         Image = "http://www.roblox.com/asset/?id=18245826428",
@@ -4046,6 +4046,8 @@ local Library = {
                         ZIndex = SettingsZIndex,
                         SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79))
                     }):AddToTheme({ ImageColor3 = "Accent" })
+
+                    Library:RegisterGlow(SItems["Glow"])
 
                     SItems["Inline"] = Library:Create("Frame", {
                         Name = "\0",
@@ -4146,6 +4148,10 @@ local Library = {
                             if Value ~= Settings then
                                 Value:SetOpen(false)
                             end
+                        end
+
+                        if SettingsFade.Saved and SItems["Glow"] and SItems["Glow"].Instance then
+                            SettingsFade.Saved[SItems["Glow"].Instance] = Library.GlowEnabled and { ImageTransparency = GLOW_TRANSPARENCY } or nil
                         end
 
                         SItems["Window"].Instance.Position = Library:PopupPosition(SItems["Button"].Instance, SItems["Window"].Instance, 6)
@@ -6070,7 +6076,7 @@ local Library = {
                         end
                     })
 
-                    MenuSection:Toggle({
+                    local RightImageToggle = MenuSection:Toggle({
                         Name = "Right Image",
                         Flag = "MenuRightImage",
                         Default = true,
@@ -6079,7 +6085,12 @@ local Library = {
                         end
                     })
 
-                    MenuSection:Textbox({
+                    local RightImageSettings = RightImageToggle:Settings({
+                        Name = "Right Image Settings",
+                        Width = 220
+                    })
+
+                    RightImageSettings:Textbox({
                         Name = "Custom Image",
                         Flag = "MenuRightImageId",
                         Default = Library.RightImageId,
@@ -6090,7 +6101,7 @@ local Library = {
                         end
                     })
 
-                    MenuSection:Slider({
+                    RightImageSettings:Slider({
                         Name = "Image X Position",
                         Flag = "MenuRightImageX",
                         Min = -300,
@@ -6103,7 +6114,7 @@ local Library = {
                         end
                     })
 
-                    MenuSection:Slider({
+                    RightImageSettings:Slider({
                         Name = "Image Y Position",
                         Flag = "MenuRightImageY",
                         Min = -300,
@@ -6116,7 +6127,7 @@ local Library = {
                         end
                     })
 
-                    MenuSection:Slider({
+                    RightImageSettings:Slider({
                         Name = "Image Size",
                         Flag = "MenuRightImageSize",
                         Min = 20,
