@@ -88,11 +88,15 @@ local Library = {
     GlowElements = { },
     TextObjects = { },
 
+    DarkBackdropEnabled = true,
+    BlurBackdropEnabled = true,
     BackdropHolder = nil,
     BackdropFrame = nil,
     BlurEffect = nil,
     Holder = nil,
     UnusedHolder = nil,
+
+    CurrentWindow = nil,
 
     Font = nil,
 
@@ -487,6 +491,49 @@ local Library = {
         for _, Obj in Library.TextObjects do
             if Obj and Obj.Parent then
                 Obj.TextSize = Size
+            end
+        end
+    end
+
+    Library.SetDarkBackdrop = function(Self, Bool)
+        Library.DarkBackdropEnabled = Bool
+        local ShouldShow = Bool and (Library.CurrentWindow == nil or Library.CurrentWindow.IsOpen)
+        local Info = TweenInfo.new(ShouldShow and 0.24 or 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
+        if Library.BackdropFrame and Library.BackdropFrame.Instance then
+            if ShouldShow then
+                Library.BackdropFrame.Instance.Visible = true
+                Library.BackdropFrame:Tween({ BackgroundTransparency = BACKDROP_TRANSPARENCY }, Info)
+            else
+                local Tw = Library.BackdropFrame:Tween({ BackgroundTransparency = 1 }, Info)
+                if Tw then
+                    Tw.Completed:Once(function()
+                        if Library and Library.BackdropFrame and (not Library.DarkBackdropEnabled or (Library.CurrentWindow and not Library.CurrentWindow.IsOpen)) then
+                            Library.BackdropFrame.Instance.Visible = false
+                        end
+                    end)
+                end
+            end
+        end
+    end
+
+    Library.SetBlurBackdrop = function(Self, Bool)
+        Library.BlurBackdropEnabled = Bool
+        local ShouldShow = Bool and (Library.CurrentWindow == nil or Library.CurrentWindow.IsOpen)
+        local Info = TweenInfo.new(ShouldShow and 0.24 or 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
+        if Library.BlurEffect then
+            if ShouldShow then
+                Library.BlurEffect.Enabled = true
+                TweenService:Create(Library.BlurEffect, Info, { Size = BACKDROP_BLUR_SIZE }):Play()
+            else
+                local Tw = TweenService:Create(Library.BlurEffect, Info, { Size = 0 })
+                Tw:Play()
+                Tw.Completed:Once(function()
+                    if Library and Library.BlurEffect and (not Library.BlurBackdropEnabled or (Library.CurrentWindow and not Library.CurrentWindow.IsOpen)) then
+                        Library.BlurEffect.Enabled = false
+                    end
+                end)
             end
         end
     end
@@ -2841,6 +2888,8 @@ local Library = {
                 Items = { }
             }
 
+            Library.CurrentWindow = Window
+
             local Items = { } do 
                 Library.UIScaleObject = Library:Create("UIScale", {
                     Parent = Library.Holder.Instance,
@@ -2945,43 +2994,10 @@ local Library = {
             end
 
             local WindowFade = CreateFadeController(Items["Outline"].Instance)
-            local BackdropToken = 0
 
             local function SetBackdrop(Show)
-                BackdropToken += 1
-                local MyToken = BackdropToken
-                local Info = TweenInfo.new(Show and 0.24 or 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-
-                if Library.BackdropFrame and Library.BackdropFrame.Instance then
-                    if Show then
-                        Library.BackdropFrame.Instance.Visible = true
-                        Library.BackdropFrame:Tween({ BackgroundTransparency = BACKDROP_TRANSPARENCY }, Info)
-                    else
-                        local Tw = Library.BackdropFrame:Tween({ BackgroundTransparency = 1 }, Info)
-                        if Tw then
-                            Tw.Completed:Once(function()
-                                if BackdropToken == MyToken and Library and Library.BackdropFrame then
-                                    Library.BackdropFrame.Instance.Visible = false
-                                end
-                            end)
-                        end
-                    end
-                end
-
-                if Library.BlurEffect then
-                    if Show then
-                        Library.BlurEffect.Enabled = true
-                        TweenService:Create(Library.BlurEffect, Info, { Size = BACKDROP_BLUR_SIZE }):Play()
-                    else
-                        local Tw = TweenService:Create(Library.BlurEffect, Info, { Size = 0 })
-                        Tw:Play()
-                        Tw.Completed:Once(function()
-                            if BackdropToken == MyToken and Library and Library.BlurEffect then
-                                Library.BlurEffect.Enabled = false
-                            end
-                        end)
-                    end
-                end
+                Library:SetDarkBackdrop(Library.DarkBackdropEnabled)
+                Library:SetBlurBackdrop(Library.BlurBackdropEnabled)
             end
 
             function Window:SetOpen(Bool)
@@ -3463,22 +3479,22 @@ local Library = {
             local FadeInfo = TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
             local Items = { } do 
-                Items["Toggle"] = Library:Create("TextButton", {
+                Items["Toggle"] = Library:Create("Frame", {
                     Name = "\0",
-                    FontFace = Library.Font,
-                    TextSize = Library.FontSize,
                     Parent = Parent.Instance,
-                    TextColor3 = Color3.fromRGB(0, 0, 0),
-                    Text = "",
-                    AutoButtonColor = false,
                     BackgroundTransparency = 1,
                     Size = UDim2.new(1, 0, 0, 14),
                     BorderSizePixel = 0
                 })
                 
-                Items["Outline"] = Library:Create("Frame", {
+                Items["Outline"] = Library:Create("TextButton", {
                     Name = "\0",
+                    FontFace = Library.Font,
+                    TextSize = Library.FontSize,
                     Parent = Items["Toggle"].Instance,
+                    TextColor3 = Color3.fromRGB(0, 0, 0),
+                    Text = "",
+                    AutoButtonColor = false,
                     AnchorPoint = Vector2.new(0, 0.5),
                     Position = UDim2.new(0, 0, 0.5, 0),
                     Size = UDim2.new(0, 11, 0, 11),
@@ -3558,7 +3574,7 @@ local Library = {
                     SortOrder = Enum.SortOrder.LayoutOrder
                 })
                 
-                Items["Text"] = Library:Create("TextLabel", {
+                Items["Text"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
                     TextSize = Library.FontSize,
@@ -3566,11 +3582,18 @@ local Library = {
                     Parent = Items["TextHolder"].Instance,
                     LayoutOrder = 1,
                     TextColor3 = Library.Theme["Text"],
-                    Text = Toggle.Name,
+                    AutoButtonColor = false,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.XY
                 }):AddToTheme({TextColor3 = 'Text'})
+                Items["Text"].Instance.Text = Toggle.Name
+
+                Library:Create("UIPadding", {
+                    Name = "\0",
+                    Parent = Items["Text"].Instance,
+                    PaddingBottom = UDim.new(0, 2)
+                })
 
                 Items["Colorpickers"] = Library:Create("Frame", {
                     Name = "\0",
@@ -3620,13 +3643,18 @@ local Library = {
                 Toggle.Items = Items
             end
 
-            Items["Toggle"]:OnHover(function()
+            local function OnHoverEnter()
                 if Toggle.Value then return end 
                 Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, FadeInfo)
-            end, function()
+            end
+
+            local function OnHoverLeave()
                 if Toggle.Value then return end 
                 Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, FadeInfo)
-            end)
+            end
+
+            Items["Outline"]:OnHover(OnHoverEnter, OnHoverLeave)
+            Items["Text"]:OnHover(OnHoverEnter, OnHoverLeave)
 
             function Toggle:Set(Bool)
                 Toggle.Value = Bool 
@@ -3653,8 +3681,6 @@ local Library = {
             function Toggle:SetText(Text)
                 Items["Text"].Instance.Text = tostring(Text)
             end
-
-            local ColorpickerJustClicked = false
 
             function Toggle:Colorpicker(Data)
                 if Toggle.ColorpickerCount >= Toggle.MaxColorpickers then
@@ -3687,14 +3713,6 @@ local Library = {
                 })
 
                 ColorpickerItems["ColorpickerButton"].Instance.ZIndex = 3
-                ColorpickerItems["ColorpickerButton"]:Connect("InputBegan", function(Input)
-                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                        ColorpickerJustClicked = true
-                        task.delay(0.15, function()
-                            ColorpickerJustClicked = false
-                        end)
-                    end
-                end)
 
                 return NewColorpicker
             end
@@ -3728,12 +3746,15 @@ local Library = {
                 return NewKeybind
             end
 
-            Items["Toggle"]:Connect("MouseButton1Down", function()
-                if Library.IsSliding or ColorpickerJustClicked then
+            local function OnToggleClick()
+                if Library.IsSliding then
                     return
                 end
                 Toggle:Set(not Toggle.Value)
-            end)
+            end
+
+            Items["Outline"]:Connect("MouseButton1Down", OnToggleClick)
+            Items["Text"]:Connect("MouseButton1Down", OnToggleClick)
 
             Toggle:Set(Toggle.Default)
 
@@ -5425,6 +5446,24 @@ local Library = {
                         Default = false,
                         Callback = function(Value)
                             Library:SetGlow(Value)
+                        end
+                    })
+
+                    MenuSection:Toggle({
+                        Name = "Background Dark",
+                        Flag = "MenuDarkBackdrop",
+                        Default = true,
+                        Callback = function(Value)
+                            Library:SetDarkBackdrop(Value)
+                        end
+                    })
+
+                    MenuSection:Toggle({
+                        Name = "Background Blur",
+                        Flag = "MenuBlurBackdrop",
+                        Default = true,
+                        Callback = function(Value)
+                            Library:SetBlurBackdrop(Value)
                         end
                     })
 
