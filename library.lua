@@ -1420,6 +1420,8 @@ local Library = {
                 Items = { }
             }
 
+            local CheckerAsset = "rbxassetid://18274452449"
+
             local Items = { } do 
                 Items["ColorpickerButton"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -1432,12 +1434,35 @@ local Library = {
                     Active = true,
                     Size = UDim2.new(0, 23, 0, 9),
                     BorderSizePixel = 0,
-                    BackgroundColor3 = Color3.fromRGB(255, 57, 83)
+                    ClipsDescendants = true,
+                    BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+                })
+
+                Items["ButtonChecker"] = Library:Create("ImageLabel", {
+                    Name = "\0",
+                    Parent = Items["ColorpickerButton"].Instance,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Image = CheckerAsset,
+                    ScaleType = Enum.ScaleType.Tile,
+                    TileSize = UDim2.new(0, 6, 0, 6),
+                    ZIndex = 1
+                })
+
+                Items["ColorpickerFill"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["ColorpickerButton"].Instance,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Color3.fromRGB(255, 57, 83),
+                    BackgroundTransparency = 0,
+                    ZIndex = 2
                 })
                 
                 Library:Create("UIGradient", {
                     Name = "\0",
-                    Parent = Items["ColorpickerButton"].Instance,
+                    Parent = Items["ColorpickerFill"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
                         ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
@@ -1489,13 +1514,36 @@ local Library = {
                     Position = UDim2.new(0, 10, 1, -10),
                     Size = UDim2.new(1, -20, 0, 10),
                     BorderSizePixel = 0,
+                    ClipsDescendants = true,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
-                    BackgroundColor3 = Color3.fromRGB(255, 57, 83)
+                    BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+                })
+
+                Items["CurrentChecker"] = Library:Create("ImageLabel", {
+                    Name = "\0",
+                    Parent = Items["CurrentColor"].Instance,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Image = CheckerAsset,
+                    ScaleType = Enum.ScaleType.Tile,
+                    TileSize = UDim2.new(0, 6, 0, 6),
+                    ZIndex = Library.ZIndexOrder.ColorpickerWindow
+                })
+
+                Items["CurrentColorFill"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["CurrentColor"].Instance,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    BorderSizePixel = 0,
+                    ZIndex = Library.ZIndexOrder.ColorpickerWindow + 1,
+                    BackgroundColor3 = Color3.fromRGB(255, 57, 83),
+                    BackgroundTransparency = 0
                 })
                 
                 Library:Create("UIGradient", {
                     Name = "\0",
-                    Parent = Items["CurrentColor"].Instance,
+                    Parent = Items["CurrentColorFill"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
                         ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
@@ -1534,22 +1582,34 @@ local Library = {
                     Size = UDim2.new(0, 15, 1, -40),
                     BorderSizePixel = 0,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
-                    BackgroundColor3 = Color3.fromRGB(255, 57, 83)
+                    BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+                })
+
+                Items["AlphaChecker"] = Library:Create("ImageLabel", {
+                    Name = "\0",
+                    Parent = Items["Alpha"].Instance,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Image = CheckerAsset,
+                    ScaleType = Enum.ScaleType.Tile,
+                    TileSize = UDim2.new(0, 6, 0, 6),
+                    ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
                 
                 Items["Fill"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Alpha"].Instance,
                     Size = UDim2.new(1, 0, 1, 0),
-                    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                    BackgroundColor3 = Color3.fromRGB(255, 57, 83),
                     BorderSizePixel = 0,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
                 
-                Library:Create("UIGradient", {
+                Items["AlphaGradient"] = Library:Create("UIGradient", {
                     Name = "\0",
                     Parent = Items["Fill"].Instance,
-                    Rotation = -90,
+                    Rotation = 90,
                     Transparency = NumberSequence.new{
                         NumberSequenceKeypoint.new(0, 0),
                         NumberSequenceKeypoint.new(1, 1)
@@ -1754,29 +1814,42 @@ local Library = {
 
             function Colorpicker:Update(IsFromAlpha)
                 local Hue, Saturation, Value = Colorpicker.Hue, Colorpicker.Saturation, Colorpicker.Value
+                local Alpha = math.clamp(Colorpicker.Alpha or 0, 0, 1)
+
+                Colorpicker.Alpha = Alpha
                 Colorpicker.Color = Color3.fromHSV(Hue, Saturation, Value)
                 Colorpicker.HexValue = Colorpicker.Color:ToHex()
-        
-                Items["ColorpickerButton"]:Tween({BackgroundColor3 = Colorpicker.Color})
-                Items["Glow"]:Tween({ImageColor3 = Colorpicker.Color})
+
+                -- อัปเดตสี + ความโปร่งใสตาม Alpha (แบบ Argon)
+                Items["ColorpickerFill"]:Tween({
+                    BackgroundColor3 = Colorpicker.Color,
+                    BackgroundTransparency = Alpha
+                })
+                Items["Glow"]:Tween({
+                    ImageColor3 = Colorpicker.Color,
+                    ImageTransparency = Library.GlowEnabled and math.clamp(GLOW_TRANSPARENCY + ((1 - GLOW_TRANSPARENCY) * Alpha), 0, 1) or 1
+                })
                 Items["Palette"]:Tween({BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)})
 
                 Flags[Colorpicker.Flag] = {
-                    Alpha = Colorpicker.Alpha,
+                    Alpha = Alpha,
                     Color = Colorpicker.Color,
                     HexValue = Colorpicker.HexValue,
                     Flag = Colorpicker.Flag,
-                    Transparency = 1 - Colorpicker.Alpha
+                    Transparency = Alpha
                 }
 
-                Items["CurrentColor"]:Tween({BackgroundColor3 = Colorpicker.Color})
+                Items["CurrentColorFill"]:Tween({
+                    BackgroundColor3 = Colorpicker.Color,
+                    BackgroundTransparency = Alpha
+                })
     
                 if not IsFromAlpha then 
-                    Items["Alpha"]:Tween({BackgroundColor3 = Colorpicker.Color})
+                    Items["Fill"]:Tween({BackgroundColor3 = Colorpicker.Color})
                 end
     
                 if Data.Callback then 
-                    Library:SafeCall(Data.Callback, Colorpicker.Color, Colorpicker.Alpha)
+                    Library:SafeCall(Data.Callback, Colorpicker.Color, Alpha)
                 end
             end
 
@@ -1917,7 +1990,7 @@ local Library = {
                 end 
 
                 Colorpicker.Hue, Colorpicker.Saturation, Colorpicker.Value = Color:ToHSV()
-                Colorpicker.Alpha = Alpha or 0  
+                Colorpicker.Alpha = math.clamp(Alpha or 0, 0, 1)
     
                 local PaletteValueX = math.clamp(1 - Colorpicker.Saturation, 0, 0.99)
                 local PaletteValueY = math.clamp(1 - Colorpicker.Value, 0, 0.99)
@@ -3150,46 +3223,57 @@ local Library = {
                 end
             end)
 
-            -- Title animation
-            local OffsetX = 8
-            local OffsetY = 12
-            local Width = 7
+            -- Smooth Title Animation (ใช้ Scale เพื่อ sub-pixel + dt phase กันกระตุก)
+            local BarHeight = 30
+            local TitleHolder = Library:Create("Frame", {
+                Name = "\0",
+                Parent = Items["Background"].Instance,
+                BackgroundTransparency = 1,
+                Position = UDim2.new(0, 8, 0, 0),
+                Size = UDim2.new(0, #Window.Name * 7 + 10, 0, BarHeight),
+                BorderSizePixel = 0,
+                ClipsDescendants = false
+            })
 
-            local WaveHeight = 4
-            local WaveSpeed = 2.5
-            local WaveSpacing = 0.25
+            local Width = 7
+            local BaseYScale = 0.5
+            local WaveHeightScale = 2.6 / BarHeight
+            local WaveSpeed = 2.1
+            local WaveSpacing = 0.35
+            local WavePhase = 0
 
             local Letters = { }
 
             for Index = 1, #Window.Name do 
                 local Letter = Window.Name:sub(Index, Index)
 
-                local NewLetter = Library:Create("TextLabel",{
+                local NewLetter = Library:Create("TextLabel", {
                     Name = "\0",
-                    Size = UDim2.new(0, Width, 0, 0),
-                    Position = UDim2.new(0, OffsetX + ((Index - 1) * Width), 0, OffsetY),
+                    Size = UDim2.new(0, Width, 0, 14),
+                    AnchorPoint = Vector2.new(0, 0.5),
+                    Position = UDim2.new(0, (Index - 1) * Width, BaseYScale, 0),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     Text = Letter,
                     FontFace = Library.Font,
                     TextSize = Library.FontSize,
-                    Parent = Items["Background"].Instance
+                    Parent = TitleHolder.Instance
                 }):AddToTheme({TextColor3 = 'Accent'})
 
                 Letters[Index] = {
-                    LetterInstance = NewLetter,
-                    X = OffsetX + ((Index - 1) * Width),
-                    Y = OffsetY
+                    Inst = NewLetter.Instance,
+                    X = (Index - 1) * Width
                 }
             end
 
-            Library:Connect(RunService.RenderStepped, function()
+            Library:Connect(RunService.RenderStepped, function(dt)
                 if not Window.IsOpen then return end
-                local Tick = tick()
+                WavePhase += math.min(dt, 0.05) * WaveSpeed
 
-                for Index, Value in Letters do 
-                    local WaveY = math.sin((Tick * WaveSpeed) - (Index * WaveSpacing)) * WaveHeight
-                    Value.LetterInstance.Instance.Position = UDim2.new(0, Value.X, 0, Value.Y + WaveY)
+                for Index = 1, #Letters do 
+                    local Data = Letters[Index]
+                    local WaveScale = math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale
+                    Data.Inst.Position = UDim2.new(0, Data.X, BaseYScale + WaveScale, 0)
                 end
             end)
 
@@ -3988,6 +4072,34 @@ local Library = {
                 Items["RealButton"]:Tween({BackgroundColor3 = Library.Theme.Element})
             end)
 
+            -- Smooth Text Fade Helper สำหรับปุ่ม Risky
+            local TextFadeToken = 0
+            local TextFadeTween = nil
+            local RiskyFadeInfo = TweenInfo.new(0.14, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
+            local function SetRiskyTextSmooth(NewText)
+                local Label = Items["Text"].Instance
+                if not Label or not Label.Parent then return end
+                if Label.Text == NewText then return end
+
+                TextFadeToken += 1
+                local MyToken = TextFadeToken
+
+                if TextFadeTween then
+                    TextFadeTween:Cancel()
+                    TextFadeTween = nil
+                end
+
+                TextFadeTween = TweenService:Create(Label, RiskyFadeInfo, { TextTransparency = 1 })
+                TextFadeTween:Play()
+                TextFadeTween.Completed:Once(function()
+                    if TextFadeToken ~= MyToken or not Label or not Label.Parent then return end
+                    Label.Text = NewText
+                    TextFadeTween = TweenService:Create(Label, RiskyFadeInfo, { TextTransparency = 0 })
+                    TextFadeTween:Play()
+                end)
+            end
+
             local function ExecutePress()
                 pcall(function()
                     Library:SafeCall(Button.Callback)
@@ -4010,14 +4122,14 @@ local Library = {
                                 if not Button.Confirming or Button.ConfirmToken ~= MyToken or not Items["Text"].Instance or not Items["Text"].Instance.Parent then
                                     return
                                 end
-                                Items["Text"].Instance.Text = string.format("are you sure (%ds left)", Remaining)
+                                SetRiskyTextSmooth(string.format("are you sure (%ds left)", Remaining))
                                 task.wait(1)
                             end
 
                             if Button.ConfirmToken == MyToken then
                                 Button.Confirming = false
                                 if Items["Text"].Instance and Items["Text"].Instance.Parent then
-                                    Items["Text"].Instance.Text = Button.Name
+                                    SetRiskyTextSmooth(Button.Name)
                                 end
                             end
                         end)
@@ -4025,7 +4137,7 @@ local Library = {
                     else
                         Button.Confirming = false
                         Button.ConfirmToken += 1
-                        Items["Text"].Instance.Text = Button.Name
+                        SetRiskyTextSmooth(Button.Name)
                     end
                 end
 
@@ -4039,7 +4151,7 @@ local Library = {
             function Button:SetText(Text)
                 Button.Name = tostring(Text)
                 if not Button.Confirming then
-                    Items["Text"].Instance.Text = Button.Name
+                    SetRiskyTextSmooth(Button.Name)
                 end
             end
 
