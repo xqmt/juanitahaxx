@@ -482,11 +482,6 @@ local Library = {
 
         Library.Fonts["Smallest Pixel 7"] = LoadSmallestPixel7()
 
-        Library.Fonts["Proggy Clean"] = CustomFont:New("ProggyClean", 400, "Regular", {
-            Id = "proggy_clean.ttf",
-            Url = "https://raw.githubusercontent.com/orelicc/allu-v3/main/assets/fonts/proggy_clean.ttf"
-        })
-
         Library.Fonts["Inter SemiBold"] = CustomFont:New("InterSemiBold", 600, "Regular", {
             Id = "inter_semibold.ttf",
             Url = "https://raw.githubusercontent.com/orelicc/allu-v3/main/assets/fonts/inter_semibold.ttf"
@@ -1434,7 +1429,7 @@ local Library = {
                     Active = true,
                     Size = UDim2.new(0, 23, 0, 9),
                     BorderSizePixel = 0,
-                    ClipsDescendants = true,
+                    ClipsDescendants = false,
                     BackgroundColor3 = Color3.fromRGB(35, 35, 35)
                 })
 
@@ -3223,7 +3218,7 @@ local Library = {
                 end
             end)
 
-            -- Smooth Title Animation (ใช้ Scale เพื่อ sub-pixel + dt phase กันกระตุก)
+            -- Smooth Title Animation (เฉลี่ย dt + Lerp ต่อตัวอักษร กันกระตุกเวลา FPS แกว่ง)
             local BarHeight = 30
             local TitleHolder = Library:Create("Frame", {
                 Name = "\0",
@@ -3237,10 +3232,12 @@ local Library = {
 
             local Width = 7
             local BaseYScale = 0.5
-            local WaveHeightScale = 2.6 / BarHeight
-            local WaveSpeed = 2.1
-            local WaveSpacing = 0.35
+            local WaveHeightScale = 3 / BarHeight
+            local WaveSpeed = 2.0
+            local WaveSpacing = 0.42
             local WavePhase = 0
+            local SmoothDt = 1 / 60
+            local FollowSpeed = 14
 
             local Letters = { }
 
@@ -3262,18 +3259,25 @@ local Library = {
 
                 Letters[Index] = {
                     Inst = NewLetter.Instance,
-                    X = (Index - 1) * Width
+                    X = (Index - 1) * Width,
+                    CurrentY = BaseYScale
                 }
             end
 
             Library:Connect(RunService.RenderStepped, function(dt)
                 if not Window.IsOpen then return end
-                WavePhase += math.min(dt, 0.05) * WaveSpeed
+
+                local ClampedDt = math.min(dt, 0.05)
+                SmoothDt += (ClampedDt - SmoothDt) * 0.15
+                WavePhase += SmoothDt * WaveSpeed
+
+                local Alpha = 1 - math.exp(-FollowSpeed * ClampedDt)
 
                 for Index = 1, #Letters do 
                     local Data = Letters[Index]
-                    local WaveScale = math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale
-                    Data.Inst.Position = UDim2.new(0, Data.X, BaseYScale + WaveScale, 0)
+                    local TargetY = BaseYScale + (math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale)
+                    Data.CurrentY += (TargetY - Data.CurrentY) * Alpha
+                    Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
                 end
             end)
 
@@ -5812,7 +5816,6 @@ local Library = {
                         Items = {
                             "Default",
                             "Smallest Pixel 7",
-                            "Proggy Clean",
                             "Inter SemiBold",
                             "Inter Medium",
                             "Inter Bold"
