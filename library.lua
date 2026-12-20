@@ -1300,8 +1300,8 @@ local Library = {
     do
         local ColorpickerInfo = TweenInfo.new(Library.ColorpickerAnimation.Time, Enum.EasingStyle[Library.ColorpickerAnimation.Style], Enum.EasingDirection[Library.ColorpickerAnimation.Direction])
         local SliderInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-        local DropOpenInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-        local DropCloseInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        local DropOpenInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        local DropCloseInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
         Library.CreateColorpicker = function(Self, Data)
             local Colorpicker = {
@@ -3078,115 +3078,117 @@ local Library = {
                 end
             end)
 
-            -- Mobile Toggle UI (ซ้ายบน)
-            local MobileToggle = Library:Create("TextButton", {
-                Name = "\0",
-                Parent = Library.NotifHolder.Instance,
-                Position = UDim2.new(0, 10, 0, GuiInset + 10),
-                Size = UDim2.new(0, 74, 0, 26),
-                BorderSizePixel = 0,
-                AutoButtonColor = false,
-                Text = "",
-                BackgroundColor3 = Library.Theme["Background"]
-            }):AddToTheme({ BackgroundColor3 = "Background" })
+            -- Mobile Toggle UI (ซ้ายบน - ขึ้นเฉพาะมือถือ)
+            if IsMobile then
+                local MobileToggle = Library:Create("TextButton", {
+                    Name = "\0",
+                    Parent = Library.NotifHolder.Instance,
+                    Position = UDim2.new(0, 10, 0, GuiInset + 10),
+                    Size = UDim2.new(0, 74, 0, 26),
+                    BorderSizePixel = 0,
+                    AutoButtonColor = false,
+                    Text = "",
+                    BackgroundColor3 = Library.Theme["Background"]
+                }):AddToTheme({ BackgroundColor3 = "Background" })
 
-            Library:Create("UIStroke", {
-                Parent = MobileToggle.Instance,
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                LineJoinMode = Enum.LineJoinMode.Miter,
-                Color = Library.Theme["Border"],
-                BorderOffset = UDim.new(0, 1)
-            }):AddToTheme({ Color = "Border" })
+                Library:Create("UIStroke", {
+                    Parent = MobileToggle.Instance,
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                    LineJoinMode = Enum.LineJoinMode.Miter,
+                    Color = Library.Theme["Border"],
+                    BorderOffset = UDim.new(0, 1)
+                }):AddToTheme({ Color = "Border" })
 
-            Library:Create("UIStroke", {
-                Parent = MobileToggle.Instance,
-                ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-                LineJoinMode = Enum.LineJoinMode.Miter,
-                Color = Library.Theme["Outline"]
-            }):AddToTheme({ Color = "Outline" })
+                Library:Create("UIStroke", {
+                    Parent = MobileToggle.Instance,
+                    ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+                    LineJoinMode = Enum.LineJoinMode.Miter,
+                    Color = Library.Theme["Outline"]
+                }):AddToTheme({ Color = "Outline" })
 
-            local MobileLiner = Library:Create("Frame", {
-                Parent = MobileToggle.Instance,
-                Size = UDim2.new(1, 0, 0, 2),
-                Position = UDim2.new(0, 0, 0, 0),
-                BorderSizePixel = 0,
-                BackgroundColor3 = Library.Theme["Accent"]
-            }):AddToTheme({ BackgroundColor3 = "Accent" })
+                local MobileLiner = Library:Create("Frame", {
+                    Parent = MobileToggle.Instance,
+                    Size = UDim2.new(1, 0, 0, 2),
+                    Position = UDim2.new(0, 0, 0, 0),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Library.Theme["Accent"]
+                }):AddToTheme({ BackgroundColor3 = "Accent" })
 
-            Library:Create("ImageLabel", {
-                Parent = MobileLiner.Instance,
-                ImageColor3 = Library.Theme["Accent"],
-                ScaleType = Enum.ScaleType.Slice,
-                ImageTransparency = 0.8,
-                Size = UDim2.new(1, 14, 1, 14),
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Image = "http://www.roblox.com/asset/?id=18245826428",
-                BackgroundTransparency = 1,
-                Position = UDim2.new(0.5, 0, 0.5, 0),
-                BorderSizePixel = 0,
-                SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79))
-            }):AddToTheme({ ImageColor3 = "Accent" })
+                Library:Create("ImageLabel", {
+                    Parent = MobileLiner.Instance,
+                    ImageColor3 = Library.Theme["Accent"],
+                    ScaleType = Enum.ScaleType.Slice,
+                    ImageTransparency = 0.8,
+                    Size = UDim2.new(1, 14, 1, 14),
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Image = "http://www.roblox.com/asset/?id=18245826428",
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0.5, 0, 0.5, 0),
+                    BorderSizePixel = 0,
+                    SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79))
+                }):AddToTheme({ ImageColor3 = "Accent" })
 
-            local MobileLabel = Library:Create("TextLabel", {
-                Parent = MobileToggle.Instance,
-                FontFace = Library.Font,
-                TextSize = Library.FontSize,
-                TextColor3 = Library.Theme["Accent"],
-                Text = "menu",
-                Size = UDim2.new(1, 0, 1, -2),
-                Position = UDim2.new(0, 0, 0, 2),
-                BackgroundTransparency = 1,
-                BorderSizePixel = 0
-            }):AddToTheme({ TextColor3 = "Accent" })
+                local MobileLabel = Library:Create("TextLabel", {
+                    Parent = MobileToggle.Instance,
+                    FontFace = Library.Font,
+                    TextSize = Library.FontSize,
+                    TextColor3 = Library.Theme["Accent"],
+                    Text = "menu",
+                    Size = UDim2.new(1, 0, 1, -2),
+                    Position = UDim2.new(0, 0, 0, 2),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0
+                }):AddToTheme({ TextColor3 = "Accent" })
 
-            local MDragging = false
-            local MMoved = false
-            local MDragStart, MStartPos
+                local MDragging = false
+                local MMoved = false
+                local MDragStart, MStartPos
 
-            MobileToggle:Connect("InputBegan", function(Input)
-                if Library.IsSliding then return end
-                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                    MDragging = true
-                    MMoved = false
-                    MDragStart = Input.Position
-                    MStartPos = MobileToggle.Instance.Position
-                end
-            end)
-
-            Library:Connect(UserInputService.InputChanged, function(Input)
-                if MDragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
-                    local Delta = Input.Position - MDragStart
-                    if Delta.Magnitude > 5 then
-                        MMoved = true
-                        local Screen = Library.NotifHolder.Instance.AbsoluteSize
-                        local NewX = math.clamp(MStartPos.X.Offset + Delta.X, 4, Screen.X - 78)
-                        local NewY = math.clamp(MStartPos.Y.Offset + Delta.Y, 4, Screen.Y - 30)
-                        MobileToggle:Tween(
-                            { Position = UDim2.new(0, NewX, 0, NewY) },
-                            TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-                        )
+                MobileToggle:Connect("InputBegan", function(Input)
+                    if Library.IsSliding then return end
+                    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                        MDragging = true
+                        MMoved = false
+                        MDragStart = Input.Position
+                        MStartPos = MobileToggle.Instance.Position
                     end
-                end
-            end)
+                end)
 
-            Library:Connect(UserInputService.InputEnded, function(Input)
-                if MDragging and (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) then
-                    MDragging = false
-                    if not MMoved then
-                        Window:SetOpen(not Window.IsOpen)
-                        MobileLabel:Tween(
-                            { TextColor3 = Window.IsOpen and Library.Theme["Accent"] or Library.Theme["Inactive Text"] },
-                            TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-                        )
-                        MobileLiner:Tween(
-                            { BackgroundTransparency = Window.IsOpen and 0 or 0.65 },
-                            TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-                        )
+                Library:Connect(UserInputService.InputChanged, function(Input)
+                    if MDragging and (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch) then
+                        local Delta = Input.Position - MDragStart
+                        if Delta.Magnitude > 5 then
+                            MMoved = true
+                            local Screen = Library.NotifHolder.Instance.AbsoluteSize
+                            local NewX = math.clamp(MStartPos.X.Offset + Delta.X, 4, Screen.X - 78)
+                            local NewY = math.clamp(MStartPos.Y.Offset + Delta.Y, 4, Screen.Y - 30)
+                            MobileToggle:Tween(
+                                { Position = UDim2.new(0, NewX, 0, NewY) },
+                                TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+                            )
+                        end
                     end
-                end
-            end)
+                end)
 
-            Window.MobileToggle = MobileToggle
+                Library:Connect(UserInputService.InputEnded, function(Input)
+                    if MDragging and (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) then
+                        MDragging = false
+                        if not MMoved then
+                            Window:SetOpen(not Window.IsOpen)
+                            MobileLabel:Tween(
+                                { TextColor3 = Window.IsOpen and Library.Theme["Accent"] or Library.Theme["Inactive Text"] },
+                                TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+                            )
+                            MobileLiner:Tween(
+                                { BackgroundTransparency = Window.IsOpen and 0 or 0.65 },
+                                TweenInfo.new(0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+                            )
+                        end
+                    end
+                end)
+
+                Window.MobileToggle = MobileToggle
+            end
 
             Window:Center()
             return setmetatable(Window, Library)
@@ -4394,11 +4396,23 @@ local Library = {
 
             local OpenToken = 0
             local ActiveDropTween = nil
-            local ActivePosTween = nil
             local OptionHolder = Items["OptionHolder"].Instance
-            local OptionLayout = Items["OptionLayout"].Instance
             local RealDropdown = Items["RealDropdown"].Instance
             local IsSettings = Dropdown.Section and Dropdown.Section.IsSettings
+
+            local function GetDropdownTargetHeight()
+                local Count = 0
+                for _, Opt in Dropdown.Options do
+                    if Opt.Button and Opt.Button.Instance and Opt.Button.Instance.Visible then
+                        Count += 1
+                    end
+                end
+                if Count > 0 then
+                    -- ความสูงปุ่ม 14 + Padding ระหว่างปุ่ม 8 + Padding บนล่าง 16
+                    return (Count * 14) + ((Count - 1) * 8) + 16
+                end
+                return 20
+            end
 
             function Dropdown:SetOpen(Bool)
                 if Dropdown.IsOpen == Bool then
@@ -4413,17 +4427,12 @@ local Library = {
                     ActiveDropTween:Cancel()
                     ActiveDropTween = nil
                 end
-                if ActivePosTween then
-                    ActivePosTween:Cancel()
-                    ActivePosTween = nil
-                end
 
                 Items["Icon"]:Tween({ Rotation = Bool and 180 or 0 }, Bool and DropOpenInfo or DropCloseInfo)
 
                 local Scale = Library:GetScreenScale()
                 local TargetWidth = RealDropdown.AbsoluteSize.X / Scale
-                local ContentHeight = OptionLayout.AbsoluteContentSize.Y
-                local TargetHeight = math.max(ContentHeight + 16, 20)
+                local TargetHeight = GetDropdownTargetHeight()
 
                 if Bool then
                     for _, Value in Library.OpenFrames do
@@ -4432,23 +4441,22 @@ local Library = {
                         end
                     end
 
-                    OptionHolder.Position = Library:PopupPosition(RealDropdown, OptionHolder, 0)
-                    OptionHolder.Size = UDim2.new(0, TargetWidth, 0, 0)
-                    OptionHolder.Visible = true
+                    -- ถ้ากำลังปิดค้างอยู่ ให้เลื่อนต่อจากขนาดปัจจุบัน ไม่ต้องรีเซ็ตเป็น 0
+                    if not OptionHolder.Visible then
+                        OptionHolder.Position = Library:PopupPosition(RealDropdown, OptionHolder, 0)
+                        OptionHolder.Size = UDim2.new(0, TargetWidth, 0, 0)
+                        OptionHolder.Visible = true
+                    end
 
                     ActiveDropTween = Items["OptionHolder"]:Tween({
-                        Size = UDim2.new(0, TargetWidth, 0, TargetHeight)
-                    }, DropOpenInfo)
-                    ActivePosTween = Items["OptionHolder"]:Tween({
+                        Size = UDim2.new(0, TargetWidth, 0, TargetHeight),
                         Position = Library:PopupPosition(RealDropdown, OptionHolder, 6)
                     }, DropOpenInfo)
 
                     Library.OpenFrames[Dropdown] = Dropdown
                 else
                     ActiveDropTween = Items["OptionHolder"]:Tween({
-                        Size = UDim2.new(0, TargetWidth, 0, 0)
-                    }, DropCloseInfo)
-                    ActivePosTween = Items["OptionHolder"]:Tween({
+                        Size = UDim2.new(0, TargetWidth, 0, 0),
                         Position = Library:PopupPosition(RealDropdown, OptionHolder, 0)
                     }, DropCloseInfo)
 
@@ -4456,7 +4464,7 @@ local Library = {
                         Library.OpenFrames[Dropdown] = nil
                     end
 
-                    task.delay(DropCloseInfo.Time, function()
+                    ActiveDropTween.Completed:Once(function()
                         if OpenToken == MyToken and not Dropdown.IsOpen then
                             OptionHolder.Visible = false
                         end
