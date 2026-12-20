@@ -69,6 +69,86 @@ do
                     end
                 })
 
+                -- Toggle with Settings SubUI
+                local AutoParrySub = AutoParryToggle:Settings({ Width = 220 })
+                AutoParrySub:Toggle({
+                    Name = "sub toggle",
+                    Flag = "AutoParrySubToggle",
+                    Default = false,
+                    Callback = function(v)
+                        print("AutoParry SubToggle:", v)
+                    end
+                })
+                AutoParrySub:Slider({
+                    Name = "sub slider",
+                    Flag = "AutoParrySubSlider",
+                    Min = 0,
+                    Max = 100,
+                    Default = 50,
+                    Suffix = "%",
+                    Callback = function(v)
+                        print("AutoParry SubSlider:", v)
+                    end
+                })
+                AutoParrySub:Colorpicker({
+                    Name = "sub color",
+                    Flag = "AutoParrySubColor",
+                    Default = Color3.fromRGB(255, 100, 150),
+                    Callback = function(c, a)
+                        print("AutoParry SubColor:", c, a)
+                    end
+                })
+                AutoParrySub:Textbox({
+                    Name = "sub textbox",
+                    Flag = "AutoParrySubTextbox",
+                    Placeholder = "type...",
+                    Callback = function(t)
+                        print("AutoParry SubTextbox:", t)
+                    end
+                })
+                AutoParrySub:Keybind({
+                    Name = "sub keybind",
+                    Flag = "AutoParrySubKeybind",
+                    Default = Enum.KeyCode.E,
+                    Mode = "Toggle",
+                    Callback = function(s)
+                        print("AutoParry SubKeybind:", s)
+                    end
+                })
+
+                -- Risky Toggle + Settings SubUI
+                local KillAuraToggle = LeftSection:Toggle({
+                    Name = "Kill Aura",
+                    Flag = "KillAura",
+                    Default = false,
+                    Risky = true,
+                    Callback = function(v)
+                        print("KillAura (Risky):", v)
+                    end
+                })
+
+                local KillAuraSub = KillAuraToggle:Settings({ Width = 220 })
+                KillAuraSub:Toggle({
+                    Name = "silent aim",
+                    Flag = "KillAuraSilent",
+                    Default = false,
+                    Risky = true,
+                    Callback = function(v)
+                        print("KillAura Silent:", v)
+                    end
+                })
+                KillAuraSub:Slider({
+                    Name = "range",
+                    Flag = "KillAuraRange",
+                    Min = 1,
+                    Max = 50,
+                    Default = 15,
+                    Suffix = " st",
+                    Callback = function(v)
+                        print("KillAura Range:", v)
+                    end
+                })
+
                 LeftSection:Button({
                     Name = "Execute",
                     Callback = function()
@@ -189,8 +269,9 @@ do
                     Name = "Speed",
                     Flag = "MiscSpeed",
                     Default = false,
+                    Risky = true,
                     Callback = function(v)
-                        print("Speed:", v)
+                        print("Speed (Risky):", v)
                     end
                 })
 
@@ -201,6 +282,37 @@ do
                     Mode = "Hold",
                     Callback = function(state)
                         print("Speed Bind:", state)
+                    end
+                })
+
+                local SpeedSub = SpeedToggle:Settings({ Width = 220 })
+                SpeedSub:Slider({
+                    Name = "speed boost",
+                    Flag = "MiscSpeedBoost",
+                    Min = 1,
+                    Max = 10,
+                    Default = 2,
+                    Suffix = "x",
+                    Callback = function(v)
+                        print("Speed Boost:", v)
+                    end
+                })
+                SpeedSub:Toggle({
+                    Name = "auto bhop",
+                    Flag = "MiscSpeedBhop",
+                    Default = false,
+                    Callback = function(v)
+                        print("Auto Bhop:", v)
+                    end
+                })
+
+                MovementSection:Toggle({
+                    Name = "Noclip",
+                    Flag = "MiscNoclip",
+                    Default = false,
+                    Risky = true,
+                    Callback = function(v)
+                        print("Noclip (Risky):", v)
                     end
                 })
 
@@ -315,6 +427,35 @@ do
                     Alpha = 0,
                     Callback = function(color, alpha)
                         print("Box Color:", color, alpha)
+                    end
+                })
+
+                local BoxSub = BoxToggle:Settings({ Width = 220 })
+                BoxSub:Toggle({
+                    Name = "filled",
+                    Flag = "EspBoxFilled",
+                    Default = false,
+                    Callback = function(v)
+                        print("Box Filled:", v)
+                    end
+                })
+                BoxSub:Colorpicker({
+                    Name = "fill color",
+                    Flag = "EspBoxFillColor",
+                    Default = Color3.fromRGB(255, 100, 150),
+                    Callback = function(c, a)
+                        print("Box Fill Color:", c, a)
+                    end
+                })
+                BoxSub:Slider({
+                    Name = "thickness",
+                    Flag = "EspBoxThickness",
+                    Min = 1,
+                    Max = 5,
+                    Default = 1,
+                    Suffix = "px",
+                    Callback = function(v)
+                        print("Box Thickness:", v)
                     end
                 })
 
