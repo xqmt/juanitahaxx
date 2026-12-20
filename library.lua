@@ -210,6 +210,18 @@ local Library = {
 
     Library.Theme = Themes.Preset
 
+    -- Helper สำหรับหา ScrollingFrame แม่
+    local function FindParentScrollingFrame(Obj)
+        local Current = Obj and Obj.Parent
+        while Current do
+            if Current:IsA("ScrollingFrame") then
+                return Current
+            end
+            Current = Current.Parent
+        end
+        return nil
+    end
+
     -- Custom Font
     local CustomFont = { } do
         function CustomFont:New(Name, Weight, Style, Data)
@@ -331,8 +343,8 @@ local Library = {
                             Callback(Input)
                         end
                     end)
-
-                    return
+                    table.insert(Library.Connections, Connection)
+                    return Connection
                 end
                 
                 Connection = Self.Instance[Signal]:Connect(Callback)
@@ -441,13 +453,20 @@ local Library = {
             end
         end
 
-        Library:Connect(NewTween.Completed, function()
+        if NewTween then
+            Library:Connect(NewTween.Completed, function()
+                if Callback and type(Callback) == "function" then 
+                    Callback()
+                end
+
+                Self.Instance.Visible = Visibility
+            end)
+        else
             if Callback and type(Callback) == "function" then 
                 Callback()
             end
-
             Self.Instance.Visible = Visibility
-        end)
+        end
     end
 
     Library.MakeDraggable = function(Self)
@@ -493,7 +512,7 @@ local Library = {
                 end
     
                 InputChanged = Input.Changed:Connect(function()
-                    if Input.UserInputState == Enum.UserInputState.End then
+                    if Input.UserInputState == Enum.UserInputState.End or Input.UserInputState == Enum.UserInputState.Cancel then
                         Dragging = false
                         InputChanged:Disconnect()
                         InputChanged = nil
@@ -503,6 +522,10 @@ local Library = {
         end)
     
         Library:Connect(UserInputService.InputChanged, function(Input)
+            if Library.IsSliding then
+                Dragging = false
+                return
+            end
             if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
                 if Dragging then
                     Set(Input)
@@ -575,6 +598,7 @@ local Library = {
         }
 
         local BeginResizing = function(Side)
+            if Library.IsSliding then return end
             Resizing = true 
             CurrentSide = Side 
 
@@ -655,17 +679,16 @@ local Library = {
         end)
     end
 
-    Library.IsMouseOverFrame = function(Self)
-        if not Self.Instance then 
-            return 
+    Library.IsMouseOverFrame = function(Self, Position)
+        if not Self or not Self.Instance then 
+            return false
         end
 
         local Object = Self.Instance
+        local CheckPos = Position and Vector2.new(Position.X, Position.Y) or Vector2.new(Mouse.X, Mouse.Y)
 
-        local MousePosition = Vector2.new(Mouse.X, Mouse.Y)
-
-        return MousePosition.X >= Object.AbsolutePosition.X and MousePosition.X <= Object.AbsolutePosition.X + Object.AbsoluteSize.X 
-        and MousePosition.Y >= Object.AbsolutePosition.Y and MousePosition.Y <= Object.AbsolutePosition.Y + Object.AbsoluteSize.Y
+        return CheckPos.X >= Object.AbsolutePosition.X and CheckPos.X <= Object.AbsolutePosition.X + Object.AbsoluteSize.X 
+            and CheckPos.Y >= Object.AbsolutePosition.Y and CheckPos.Y <= Object.AbsolutePosition.Y + Object.AbsoluteSize.Y
     end
 
     Library.SafeCall = function(Self, Function, ...)
@@ -772,9 +795,9 @@ local Library = {
             if type(Value) == "string" then
                 if not Library.Theme[Value] then
                     Object[Property] = Value 
+                else
+                    Object[Property] = Library.Theme[Value]
                 end
-
-                Object[Property] = Library.Theme[Value]
             else
                 Object[Property] = Value()
             end
@@ -863,7 +886,7 @@ local Library = {
 
         local Success, Result = Library:SafeCall(function()
             for Index, Value in Library.Flags do 
-                if type(Value) == "table" and Value.Color and Value.Flag:find("Theming") then
+                if type(Value) == "table" and Value.Color and tostring(Value.Flag):find("Theming") then
                     Config[Index] = {Color = "#" .. Value.HexValue, Alpha = Value.Alpha}
                 end
             end
@@ -882,14 +905,11 @@ local Library = {
 
         local Success, Result = Library:SafeCall(function()
             for Index, Value in Decoded do 
-                local SetFunction = Library.SetFlags[Index]
-
-                if not SetFunction then
-                    continue
-                end
-
-                if type(Value) == "table" and Value.Color then
-                    SetFunction(Value.Color, Value.Alpha)
+                if type(Value) == "table" and Value.Color and tostring(Index):find("Theming") then
+                    local SetFunction = Library.SetFlags[Index]
+                    if SetFunction then
+                        SetFunction(Value.Color, Value.Alpha)
+                    end
                 end
             end
         end)
@@ -949,13 +969,11 @@ local Library = {
         ResetOnSpawn = false
     })
 
-    -- themes
-    Library:Thread(function()
-        writefile(Library.Directory .. Library.Folders.Themes .. "/Sky.json", '{"MenuKeybindModeDropdown":"Toggle","AccentTheming":{"Color":"#93eeff","Alpha":0},"BackgroundTheming":{"Color":"#141718","Alpha":0},"color":{"Color":"#ffffff","Alpha":0},"MenuKeybind":{"Key":"Enum.KeyCode.X","Mode":"Toggle"},"keybindModeDropdown":"Toggle","keybind2ModeDropdown":"Toggle","Hovered ElementTheming":{"Color":"#444949","Alpha":0},"keybind2ShowInKeybindsList":true,"target":"Head","OutlineTheming":{"Color":"#292d2e","Alpha":0},"keybind3ShowInKeybindsList":true,"InlineTheming":{"Color":"#1f2324","Alpha":0},"keybind":{"Key":"Enum.KeyCode.E","Mode":"Toggle"},"keybind3":{"Key":"Enum.KeyCode.R","Mode":"Toggle"},"keybind3ModeDropdown":"Toggle","ElementTheming":{"Color":"#2e3131","Alpha":0},"Element 2Theming":{"Color":"#454a4b","Alpha":0},"keybind2":{"Key":"Enum.KeyCode.F","Mode":"Toggle"},"ThemeName":"Sky","BorderTheming":{"Color":"#1a1d1d","Alpha":0},"AutoParry":false,"ConfigName":"","keybindShowInKeybindsList":true,"Inactive TextTheming":{"Color":"#868686","Alpha":0},"walkspeed":16,"TextTheming":{"Color":"#ffffff","Alpha":0},"MenuKeybindShowInKeybindsList":true,"textbox":"default"}')
-        writefile(Library.Directory .. Library.Folders.Themes .. "/Magma.json", '{"MenuKeybindModeDropdown":"Toggle","AccentTheming":{"Color":"#e92b1a","Alpha":0},"BackgroundTheming":{"Color":"#221c1c","Alpha":0},"color":{"Color":"#ffffff","Alpha":0},"MenuKeybind":{"Key":"Enum.KeyCode.X","Mode":"Toggle"},"keybindModeDropdown":"Toggle","keybind2ModeDropdown":"Toggle","Hovered ElementTheming":{"Color":"#362a2a","Alpha":0},"keybind2ShowInKeybindsList":true,"target":"Head","OutlineTheming":{"Color":"#291d1d","Alpha":0},"keybind3ShowInKeybindsList":true,"InlineTheming":{"Color":"#1f1717","Alpha":0},"keybind":{"Key":"Enum.KeyCode.E","Mode":"Toggle"},"keybind3":{"Key":"Enum.KeyCode.R","Mode":"Toggle"},"keybind3ModeDropdown":"Toggle","ElementTheming":{"Color":"#292121","Alpha":0},"Element 2Theming":{"Color":"#363131","Alpha":0},"keybind2":{"Key":"Enum.KeyCode.F","Mode":"Toggle"},"ThemeName":"Magma","BorderTheming":{"Color":"#000000","Alpha":0},"AutoParry":true,"ConfigName":"","keybindShowInKeybindsList":true,"Inactive TextTheming":{"Color":"#867979","Alpha":0},"walkspeed":16,"TextTheming":{"Color":"#d0cfe3","Alpha":0},"MenuKeybindShowInKeybindsList":true,"textbox":"default"}')
-        writefile(Library.Directory .. Library.Folders.Themes .. "/Sand.json", '{"MenuKeybindModeDropdown":"Toggle","AccentTheming":{"Color":"#ffe593","Alpha":0},"BackgroundTheming":{"Color":"#2d2e25","Alpha":0},"color":{"Color":"#ffffff","Alpha":0},"MenuKeybind":{"Key":"Enum.KeyCode.X","Mode":"Toggle"},"keybindModeDropdown":"Toggle","keybind2ModeDropdown":"Toggle","Hovered ElementTheming":{"Color":"#47473b","Alpha":0},"keybind2ShowInKeybindsList":true,"target":"Head","OutlineTheming":{"Color":"#585344","Alpha":0},"keybind3ShowInKeybindsList":true,"InlineTheming":{"Color":"#3f4137","Alpha":0},"keybind":{"Key":"Enum.KeyCode.E","Mode":"Toggle"},"keybind3":{"Key":"Enum.KeyCode.R","Mode":"Toggle"},"keybind3ModeDropdown":"Toggle","ElementTheming":{"Color":"#36362c","Alpha":0},"Element 2Theming":{"Color":"#414133","Alpha":0},"keybind2":{"Key":"Enum.KeyCode.F","Mode":"Toggle"},"ThemeName":"Sand","BorderTheming":{"Color":"#141403","Alpha":0},"AutoParry":false,"ConfigName":"","keybindShowInKeybindsList":true,"Inactive TextTheming":{"Color":"#888784","Alpha":0},"walkspeed":16,"TextTheming":{"Color":"#d0cfe3","Alpha":0},"MenuKeybindShowInKeybindsList":true,"textbox":"default"}')
-        writefile(Library.Directory .. Library.Folders.Themes .. "/Navy.json", '{"MenuKeybindModeDropdown":"Toggle","AccentTheming":{"Color":"#0066ff","Alpha":0},"BackgroundTheming":{"Color":"#1c1e24","Alpha":0},"color":{"Color":"#ffffff","Alpha":0},"Watermark":true,"keybind2ModeDropdown":"Toggle","keybindModeDropdown":"Toggle","Hovered ElementTheming":{"Color":"#282b31","Alpha":0},"keybind2ShowInKeybindsList":true,"ThemeName":"Navy","InlineTheming":{"Color":"#202229","Alpha":0},"textbox":"default","OutlineTheming":{"Color":"#252a36","Alpha":0},"keybind":{"Key":"Enum.KeyCode.E","Mode":"Toggle"},"MenuKeybind":{"Key":"Enum.KeyCode.X","Mode":"Toggle"},"BorderTheming":{"Color":"#030303","Alpha":0},"keybind3":{"Key":"Enum.KeyCode.R","Mode":"Toggle"},"keybind3ModeDropdown":"Toggle","ElementTheming":{"Color":"#1d202b","Alpha":0},"Keybind list":true,"keybind2":{"Key":"Enum.KeyCode.F","Mode":"Toggle"},"AutoParry":true,"keybind3ShowInKeybindsList":true,"Element 2Theming":{"Color":"#3e414b","Alpha":0},"keybindShowInKeybindsList":true,"ConfigName":"","Inactive TextTheming":{"Color":"#65697e","Alpha":0},"walkspeed":34,"TextTheming":{"Color":"#a5a4bb","Alpha":0},"MenuKeybindShowInKeybindsList":true,"target":"Head"}')
-    end)
+    -- เขียนธีมเริ่มต้นทันที (ไม่ใช้ Thread เพื่อกัน Dropdown Themes ว่างตอนโหลด)
+    writefile(Library.Directory .. Library.Folders.Themes .. "/Sky.json", '{"AccentTheming":{"Color":"#93eeff","Alpha":0},"BackgroundTheming":{"Color":"#141718","Alpha":0},"Hovered ElementTheming":{"Color":"#444949","Alpha":0},"OutlineTheming":{"Color":"#292d2e","Alpha":0},"InlineTheming":{"Color":"#1f2324","Alpha":0},"ElementTheming":{"Color":"#2e3131","Alpha":0},"Element 2Theming":{"Color":"#454a4b","Alpha":0},"BorderTheming":{"Color":"#1a1d1d","Alpha":0},"Inactive TextTheming":{"Color":"#868686","Alpha":0},"TextTheming":{"Color":"#ffffff","Alpha":0}}')
+    writefile(Library.Directory .. Library.Folders.Themes .. "/Magma.json", '{"AccentTheming":{"Color":"#e92b1a","Alpha":0},"BackgroundTheming":{"Color":"#221c1c","Alpha":0},"Hovered ElementTheming":{"Color":"#362a2a","Alpha":0},"OutlineTheming":{"Color":"#291d1d","Alpha":0},"InlineTheming":{"Color":"#1f1717","Alpha":0},"ElementTheming":{"Color":"#292121","Alpha":0},"Element 2Theming":{"Color":"#363131","Alpha":0},"BorderTheming":{"Color":"#000000","Alpha":0},"Inactive TextTheming":{"Color":"#867979","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
+    writefile(Library.Directory .. Library.Folders.Themes .. "/Sand.json", '{"AccentTheming":{"Color":"#ffe593","Alpha":0},"BackgroundTheming":{"Color":"#2d2e25","Alpha":0},"Hovered ElementTheming":{"Color":"#47473b","Alpha":0},"OutlineTheming":{"Color":"#585344","Alpha":0},"InlineTheming":{"Color":"#3f4137","Alpha":0},"ElementTheming":{"Color":"#36362c","Alpha":0},"Element 2Theming":{"Color":"#414133","Alpha":0},"BorderTheming":{"Color":"#141403","Alpha":0},"Inactive TextTheming":{"Color":"#888784","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
+    writefile(Library.Directory .. Library.Folders.Themes .. "/Navy.json", '{"AccentTheming":{"Color":"#0066ff","Alpha":0},"BackgroundTheming":{"Color":"#1c1e24","Alpha":0},"Hovered ElementTheming":{"Color":"#282b31","Alpha":0},"InlineTheming":{"Color":"#202229","Alpha":0},"OutlineTheming":{"Color":"#252a36","Alpha":0},"BorderTheming":{"Color":"#030303","Alpha":0},"ElementTheming":{"Color":"#1d202b","Alpha":0},"Element 2Theming":{"Color":"#3e414b","Alpha":0},"Inactive TextTheming":{"Color":"#65697e","Alpha":0},"TextTheming":{"Color":"#a5a4bb","Alpha":0}}')
 
     do
         local ColorpickerInfo = TweenInfo.new(Library.ColorpickerAnimation.Time, Enum.EasingStyle[Library.ColorpickerAnimation.Style], Enum.EasingDirection[Library.ColorpickerAnimation.Direction])
@@ -989,6 +1007,7 @@ local Library = {
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
+                    Active = true,
                     Size = UDim2.new(0, 23, 0, 9),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Color3.fromRGB(255, 57, 83)
@@ -999,9 +1018,9 @@ local Library = {
                     Parent = Items["ColorpickerButton"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })                
 
                 Items["ColorpickerWindow"] = Library:Create("TextButton", {
@@ -1010,6 +1029,7 @@ local Library = {
                     TextSize = Library.FontSize,
                     Parent = Library.Holder.Instance,
                     Visible = false,
+                    Active = true,
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
@@ -1051,9 +1071,9 @@ local Library = {
                     Parent = Items["CurrentColor"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })
                 
                 Library:Create("UIStroke", {
@@ -1081,6 +1101,7 @@ local Library = {
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
+                    Active = true,
                     AnchorPoint = Vector2.new(1, 0),
                     Position = UDim2.new(1, -10, 0, 10),
                     Size = UDim2.new(0, 15, 1, -40),
@@ -1101,9 +1122,9 @@ local Library = {
                     Parent = Items["Fill"].Instance,
                     Rotation = -90,
                     Transparency = NumberSequence.new{
-                    NumberSequenceKeypoint.new(0, 0),
-                    NumberSequenceKeypoint.new(1, 1)
-                }
+                        NumberSequenceKeypoint.new(0, 0),
+                        NumberSequenceKeypoint.new(1, 1)
+                    }
                 })
                 
                 Items["AlphaDragger"] = Library:Create("Frame", {
@@ -1148,6 +1169,7 @@ local Library = {
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     Text = "",
                     AutoButtonColor = false,
+                    Active = true,
                     AnchorPoint = Vector2.new(1, 0),
                     Position = UDim2.new(1, -35, 0, 10),
                     Size = UDim2.new(0, 15, 1, -40),
@@ -1159,14 +1181,14 @@ local Library = {
                     Parent = Items["Hue"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
-                    ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
-                    ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
-                    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 255, 255)),
-                    ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
-                    ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 0, 0)),
+                        ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
+                        ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
+                        ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 255, 255)),
+                        ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
+                        ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 0, 0))
+                    }
                 })
                 
                 Items["HueDragger"] = Library:Create("Frame", {
@@ -1210,6 +1232,7 @@ local Library = {
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
+                    Active = true,
                     Position = UDim2.new(0, 10, 0, 10),
                     Size = UDim2.new(1, -70, 1, -40),
                     BorderSizePixel = 0,
@@ -1245,9 +1268,9 @@ local Library = {
                     Name = "\0",
                     Parent = Items["Saturation"].Instance,
                     Transparency = NumberSequence.new{
-                    NumberSequenceKeypoint.new(0, 1),
-                    NumberSequenceKeypoint.new(1, 0)
-                }
+                        NumberSequenceKeypoint.new(0, 1),
+                        NumberSequenceKeypoint.new(1, 0)
+                    }
                 })
                 
                 Items["Value"] = Library:Create("Frame", {
@@ -1263,9 +1286,9 @@ local Library = {
                     Parent = Items["Value"].Instance,
                     Rotation = 90,
                     Transparency = NumberSequence.new{
-                    NumberSequenceKeypoint.new(0, 1),
-                    NumberSequenceKeypoint.new(1, 0)
-                }
+                        NumberSequenceKeypoint.new(0, 1),
+                        NumberSequenceKeypoint.new(1, 0)
+                    }
                 })
                 
                 Items["PaletteDragger"] = Library:Create("Frame", {
@@ -1330,7 +1353,6 @@ local Library = {
                 end
 
                 Colorpicker.IsOpen = Bool
-
                 Debounce = true 
                 
                 if Colorpicker.IsOpen then 
@@ -1346,7 +1368,7 @@ local Library = {
                     end)
 
                     for Index, Value in Library.OpenFrames do
-                        if Value ~= IsSettings then
+                        if Value ~= Colorpicker and Value ~= IsSettings then
                             Value:SetOpen(false)
                         end
                     end
@@ -1385,7 +1407,50 @@ local Library = {
             Items["ColorpickerWindow"]:VisibleCheck()
     
             local SlidingPalette = false
-            local PaletteChanged
+            local SlidingHue = false
+            local SlidingAlpha = false
+            local ActiveCPInput = nil
+            local CPParentScroll = nil
+
+            local function BeginCPSlide(Input, Mode)
+                ActiveCPInput = Input
+                Library.IsSliding = true
+
+                CPParentScroll = FindParentScrollingFrame(Items["ColorpickerButton"].Instance)
+                if CPParentScroll then
+                    CPParentScroll.ScrollingEnabled = false
+                end
+
+                if Mode == "Palette" then
+                    SlidingPalette = true
+                    Colorpicker:SlidePalette(Input)
+                elseif Mode == "Hue" then
+                    SlidingHue = true
+                    Colorpicker:SlideHue(Input)
+                elseif Mode == "Alpha" then
+                    SlidingAlpha = true
+                    Colorpicker:SlideAlpha(Input)
+                end
+            end
+
+            local function EndCPSlide()
+                if not SlidingPalette and not SlidingHue and not SlidingAlpha then
+                    return
+                end
+                SlidingPalette = false
+                SlidingHue = false
+                SlidingAlpha = false
+                ActiveCPInput = nil
+
+                if CPParentScroll then
+                    CPParentScroll.ScrollingEnabled = true
+                    CPParentScroll = nil
+                end
+
+                task.defer(function()
+                    Library.IsSliding = false
+                end)
+            end
             
             function Colorpicker:SlidePalette(Input)
                 if not Input or not SlidingPalette then
@@ -1404,9 +1469,6 @@ local Library = {
                 Items["PaletteDragger"]:Tween({Position = UDim2.new(SlideX, 0, SlideY, 0)}, ColorpickerInfo)
                 Colorpicker:Update()
             end
-            
-            local SlidingHue = false
-            local HueChanged
     
             function Colorpicker:SlideHue(Input)
                 if not Input or not SlidingHue then
@@ -1422,9 +1484,6 @@ local Library = {
                 Items["HueDragger"]:Tween({Position = UDim2.new(0, 0, SlideY, 0)}, ColorpickerInfo)
                 Colorpicker:Update()
             end
-    
-            local SlidingAlpha = false 
-            local AlphaChanged
     
             function Colorpicker:SlideAlpha(Input)
                 if not Input or not SlidingAlpha then
@@ -1457,7 +1516,6 @@ local Library = {
                 local PaletteValueY = math.clamp(1 - Colorpicker.Value, 0, 0.99)
     
                 local AlphaPositionY = math.clamp(Colorpicker.Alpha, 0, 0.99)
-                    
                 local HuePositionY = math.clamp(Colorpicker.Hue, 0, 0.99)
     
                 Items["PaletteDragger"]:Tween({Position = UDim2.new(PaletteValueX, 0, PaletteValueY, 0)}, ColorpickerInfo)
@@ -1467,84 +1525,48 @@ local Library = {
             end
 
             Items["ColorpickerButton"]:Connect("MouseButton1Down", function()
+                if Library.IsSliding then return end
                 Colorpicker:SetOpen(not Colorpicker.IsOpen)
             end)
     
             Items["Palette"]:Connect("InputBegan", function(Input)
                 if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                    SlidingPalette = true 
-    
-                    Colorpicker:SlidePalette(Input)
-    
-                    if PaletteChanged then
-                        return
-                    end
-    
-                    PaletteChanged = Input.Changed:Connect(function()
-                        if Input.UserInputState == Enum.UserInputState.End then
-                            SlidingPalette = false
-    
-                            PaletteChanged:Disconnect()
-                            PaletteChanged = nil
-                        end
-                    end)
+                    BeginCPSlide(Input, "Palette")
                 end
             end)
     
             Items["Hue"]:Connect("InputBegan", function(Input)
                 if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                    SlidingHue = true 
-    
-                    Colorpicker:SlideHue(Input)
-    
-                    if HueChanged then
-                        return
-                    end
-    
-                    HueChanged = Input.Changed:Connect(function()
-                        if Input.UserInputState == Enum.UserInputState.End then
-                            SlidingHue = false
-    
-                            HueChanged:Disconnect()
-                            HueChanged = nil
-                        end
-                    end)
+                    BeginCPSlide(Input, "Hue")
                 end
             end)
     
             Items["Alpha"]:Connect("InputBegan", function(Input)
                 if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-                    SlidingAlpha = true 
-    
-                    Colorpicker:SlideAlpha(Input)
-    
-                    if AlphaChanged then
-                        return
-                    end
-    
-                    AlphaChanged = Input.Changed:Connect(function()
-                        if Input.UserInputState == Enum.UserInputState.End then
-                            SlidingAlpha = false
-    
-                            AlphaChanged:Disconnect()
-                            AlphaChanged = nil
-                        end
-                    end)
+                    BeginCPSlide(Input, "Alpha")
                 end
             end)
     
             Library:Connect(UserInputService.InputChanged, function(Input)
+                if not ActiveCPInput then return end
+                if Input.UserInputType == Enum.UserInputType.Touch and Input ~= ActiveCPInput then
+                    return
+                end
                 if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
                     if SlidingPalette then 
                         Colorpicker:SlidePalette(Input)
-                    end
-    
-                    if SlidingHue then
+                    elseif SlidingHue then
                         Colorpicker:SlideHue(Input)
-                    end
-    
-                    if SlidingAlpha then
+                    elseif SlidingAlpha then
                         Colorpicker:SlideAlpha(Input)
+                    end
+                end
+            end)
+
+            Library:Connect(UserInputService.InputEnded, function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    if Input == ActiveCPInput or Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        EndCPSlide()
                     end
                 end
             end)
@@ -1552,7 +1574,7 @@ local Library = {
             Library:Connect(UserInputService.InputBegan, function(Input)
                 if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                     if Colorpicker.IsOpen then
-                        if Items["ColorpickerWindow"]:IsMouseOverFrame() then 
+                        if Items["ColorpickerWindow"]:IsMouseOverFrame(Input.Position) or Items["ColorpickerButton"]:IsMouseOverFrame(Input.Position) then 
                             return 
                         end
 
@@ -1631,9 +1653,9 @@ local Library = {
                     Parent = Items["KeyButton"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })
                 
                 Library:Create("UIPadding", {
@@ -1650,6 +1672,7 @@ local Library = {
                     TextSize = Library.FontSize,
                     Parent = Library.Holder.Instance,
                     Visible = false,
+                    Active = true,
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
@@ -1713,7 +1736,6 @@ local Library = {
                 end
 
                 Keybind.IsOpen = Bool
-
                 Debounce = true 
                 
                 if Keybind.IsOpen then 
@@ -1729,7 +1751,7 @@ local Library = {
                     end)
 
                     for Index, Value in Library.OpenFrames do 
-                        if Value ~= IsSettings then
+                        if Value ~= Keybind and Value ~= IsSettings then
                             Value:SetOpen(false)
                         end
                     end
@@ -1845,7 +1867,7 @@ local Library = {
                 Update()
             end
     
-            function Keybind:Set(Key) -- this is so shit but its whatever
+            function Keybind:Set(Key)
                 if string.find(tostring(Key), "Enum") then 
                     Keybind.Key = tostring(Key)
     
@@ -1908,6 +1930,7 @@ local Library = {
             end
     
             Items["KeyButton"]:Connect("MouseButton1Click", function()
+                if Library.IsSliding then return end
                 Keybind.Picking = true 
     
                 Items["KeyButton"].Instance.Text = ". . ."
@@ -1950,8 +1973,8 @@ local Library = {
                     end
                 end
 
-                if Input.UserInputType == Enum.UserInputType.MouseButton1 and Keybind.IsOpen then 
-                    if not Items["KeybindWindow"]:IsMouseOverFrame() and not ModeDropdown.Items.OptionHolder:IsMouseOverFrame() then
+                if (Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch) and Keybind.IsOpen then 
+                    if not Items["KeybindWindow"]:IsMouseOverFrame(Input.Position) and not ModeDropdown.Items.OptionHolder:IsMouseOverFrame(Input.Position) then
                         Keybind:SetOpen(false)
                     end
                 end
@@ -1982,6 +2005,7 @@ local Library = {
             end)
     
             Items["KeyButton"]:Connect("MouseButton2Down", function()
+                if Library.IsSliding then return end
                 Keybind:SetOpen(not Keybind.IsOpen)
             end)
     
@@ -2013,7 +2037,8 @@ local Library = {
                     Name = "\0",
                     Parent = Library.Holder.Instance,
                     AnchorPoint = Vector2.new(0, 0),
-                    Position = UDim2.new(0, 10, 0, GuiInset + 10),
+                    -- ขยับไปทางขวาของ MobileToggle (10 + 74 + 10 = 94) ไม่ให้ทับกัน
+                    Position = UDim2.new(0, 94, 0, GuiInset + 10),
                     Size = UDim2.new(0, 0, 0, 53),
                     BorderSizePixel = 0,
                     AutomaticSize = Enum.AutomaticSize.X,
@@ -2190,7 +2215,7 @@ local Library = {
             return setmetatable(Watermark, Library)
         end
 
-        local KeybindTweenInfo = TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out) -- this is only for the keybind list and should not be used anywhere else
+        local KeybindTweenInfo = TweenInfo.new(0.55, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
         
         Library.KeybindList = function(Self)
             local KeybindList = {
@@ -2456,8 +2481,7 @@ local Library = {
         
                 Library:Create("UIStroke", {
                     Name = "\0", 
-                    Parent = 
-                    Items["Notification"].Instance, 
+                    Parent = Items["Notification"].Instance, 
                     ApplyStrokeMode = Enum.ApplyStrokeMode.Border, 
                     LineJoinMode = Enum.LineJoinMode.Miter, 
                     Color = Library.Theme["Border"], 
@@ -2514,7 +2538,7 @@ local Library = {
                 Notification.Items = Items
             end
         
-            local FadeNotification = function(Transparency) -- cant use fadedescendants because that one saves the transparency and it breaks and looks really gay 
+            local FadeNotification = function(Transparency)
                 Items["Notification"]:Tween({BackgroundTransparency = Transparency}, NotifTweenInfo)
         
                 for _, Value in Items["Notification"].Instance:GetDescendants() do
@@ -2746,13 +2770,13 @@ local Library = {
             -- the title animation logic below
             local OffsetX = 8
             local OffsetY = 12
-            local Width = 7 -- this would be the gap between each letter
+            local Width = 7
 
             local WaveHeight = 4
             local WaveSpeed =  2.5
             local WaveSpacing = 0.25
 
-            local Letters = { } -- try not to make the title too long since every letter is created individually for the animation
+            local Letters = { }
 
             for Index = 1, #Window.Name do 
                 local Letter = Window.Name:sub(Index, Index)
@@ -2852,6 +2876,7 @@ local Library = {
             local MDragStart, MStartPos
 
             MobileToggle:Connect("InputBegan", function(Input)
+                if Library.IsSliding then return end
                 if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                     MDragging = true
                     MMoved = false
@@ -3221,7 +3246,6 @@ local Library = {
                     BorderSizePixel = 0
                 })
                 
-                -- Outer Border (เหมือน Mainframe UI)
                 Items["Outline"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Toggle"].Instance,
@@ -3232,7 +3256,6 @@ local Library = {
                     BackgroundColor3 = Library.Theme["Border"]
                 }):AddToTheme({BackgroundColor3 = 'Border'})
                 
-                -- Middle Outline / Inline (เหมือน Mainframe UI)
                 Items["Inline"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Outline"].Instance,
@@ -3242,7 +3265,6 @@ local Library = {
                     BackgroundColor3 = Library.Theme["Outline"]
                 }):AddToTheme({BackgroundColor3 = 'Outline'})
                 
-                -- Inner Background (Off state)
                 Items["Indicator"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Inline"].Instance,
@@ -3262,7 +3284,6 @@ local Library = {
                     }
                 })
 
-                -- Smooth Fade Accent Overlay (On state)
                 Items["AccentFill"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Indicator"].Instance,
@@ -3282,7 +3303,6 @@ local Library = {
                     }
                 })
 
-                -- Holder สำหรับชื่อ Toggle + Colorpicker ต่อท้ายชื่อ
                 Items["TextHolder"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Toggle"].Instance,
@@ -3317,7 +3337,6 @@ local Library = {
                     AutomaticSize = Enum.AutomaticSize.XY
                 }):AddToTheme({TextColor3 = 'Text'})
 
-                -- วาง Colorpicker ต่อท้ายชื่อ Toggle
                 Items["Colorpickers"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["TextHolder"].Instance,
@@ -3424,7 +3443,6 @@ local Library = {
                     Alpha = Colorpicker.Alpha
                 })
 
-                -- กันกดปุ่มสีแล้ว Toggle ทำงานพร้อมกัน (โดยเฉพาะบนมือถือ)
                 ColorpickerItems["ColorpickerButton"].Instance.ZIndex = 3
                 ColorpickerItems["ColorpickerButton"]:Connect("InputBegan", function(Input)
                     if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
@@ -3551,9 +3569,9 @@ local Library = {
                     Parent = Items["RealButton"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })
                 
                 Items["Text"] = Library:Create("TextLabel", {
@@ -3591,7 +3609,7 @@ local Library = {
             end)
 
             function Button:Press()
-                pcall(function() -- i have to do this so it doesnt error on unload
+                pcall(function()
                     Library:SafeCall(Button.Callback)
 
                     Items["Accent"]:Tween({BackgroundTransparency = 0, Size = UDim2.new(1, 0, 1, 0)})
@@ -3676,6 +3694,7 @@ local Library = {
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
+                    Active = true,
                     AnchorPoint = Vector2.new(0, 1),
                     Position = UDim2.new(0, 0, 1, 0),
                     Size = UDim2.new(1, 0, 0, 9),
@@ -3691,6 +3710,7 @@ local Library = {
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
+                    Active = true,
                     Position = UDim2.new(0, 1, 0, 1),
                     Size = UDim2.new(1, -2, 1, -2),
                     BorderSizePixel = 0,
@@ -3702,9 +3722,9 @@ local Library = {
                     Parent = Items["RealSlider"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })
                 
                 Items["AccentHolder"] = Library:Create("Frame", {
@@ -3728,9 +3748,9 @@ local Library = {
                     Parent = Items["Accent"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })
                 
                 Items["Value"] = Library:Create("TextLabel", {
@@ -3784,21 +3804,25 @@ local Library = {
             end
 
             local ActiveInput = nil
-            local InputChanged = nil
             local ParentScroll = nil
 
-            local function FindParentScrollingFrame(Obj)
-                local Current = Obj.Parent
-                while Current do
-                    if Current:IsA("ScrollingFrame") then
-                        return Current
-                    end
-                    Current = Current.Parent
+            local function EndSlider()
+                if not Slider.Sliding then return end
+                Items["Value"]:Tween({TextColor3 = Library.Theme["Inactive Text"]}, SliderInfo)
+                Slider.Sliding = false
+                ActiveInput = nil
+
+                if ParentScroll then
+                    ParentScroll.ScrollingEnabled = true
+                    ParentScroll = nil
                 end
-                return nil
+
+                task.defer(function()
+                    Library.IsSliding = false
+                end)
             end
 
-            Items["RealSlider"]:Connect("InputBegan", function(Input)
+            local function BeginSlider(Input)
                 if Library.IsSliding then
                     return
                 end
@@ -3808,7 +3832,6 @@ local Library = {
                     Library.IsSliding = true
                     Slider.Sliding = true
 
-                    -- ปิดการเลื่อน ScrollingFrame ชั่วคราวขณะลาก Slider
                     ParentScroll = FindParentScrollingFrame(Items["Slider"].Instance)
                     if ParentScroll then
                         ParentScroll.ScrollingEnabled = false
@@ -3816,35 +3839,11 @@ local Library = {
 
                     Items["Value"]:Tween({TextColor3 = Library.Theme.Text}, SliderInfo)
                     Slider:Set(Slider:GetSize(Input))
-
-                    if InputChanged then
-                        InputChanged:Disconnect()
-                        InputChanged = nil
-                    end
-
-                    InputChanged = Input.Changed:Connect(function()
-                        if Input.UserInputState == Enum.UserInputState.End or Input.UserInputState == Enum.UserInputState.Cancel then
-                            Items["Value"]:Tween({TextColor3 = Library.Theme["Inactive Text"]}, SliderInfo)
-                            Slider.Sliding = false
-                            ActiveInput = nil
-
-                            if ParentScroll then
-                                ParentScroll.ScrollingEnabled = true
-                                ParentScroll = nil
-                            end
-
-                            task.defer(function()
-                                Library.IsSliding = false
-                            end)
-
-                            if InputChanged then
-                                InputChanged:Disconnect()
-                                InputChanged = nil
-                            end
-                        end
-                    end)
                 end
-            end)
+            end
+
+            Items["RealSlider"]:Connect("InputBegan", BeginSlider)
+            Items["RealSliderOutline"]:Connect("InputBegan", BeginSlider)
 
             Library:Connect(UserInputService.InputChanged, function(Input)
                 if not Slider.Sliding or not ActiveInput then
@@ -3857,6 +3856,14 @@ local Library = {
                     end
                 elseif Input.UserInputType == Enum.UserInputType.MouseMovement then
                     Slider:Set(Slider:GetSize(Input))
+                end
+            end)
+
+            Library:Connect(UserInputService.InputEnded, function(Input)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    if Input == ActiveInput or Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        EndSlider()
+                    end
                 end
             end)
 
@@ -3876,7 +3883,7 @@ local Library = {
                 Name = Params.Name or Params.name or "Dropdown",
                 OptionItems = Params.Items or Params.items or { },
                 Flag = Params.Flag or Params.flag or (Params.Name or Params.name),
-                Default = Params.Default or Params.default or "",
+                Default = Params.Default or Params.default or (Params.Multi and { } or ""),
                 Callback = Params.Callback or Params.callback or function() end,
                 Multi = Params.Multi or Params.multi or false,
 
@@ -3884,7 +3891,7 @@ local Library = {
                 Page = Self.Page,
                 Section = Self,
 
-                Value = { },
+                Value = Params.Multi and { } or nil,
                 Options = { },
                 IsOpen = false,
                 Items = { }
@@ -3928,6 +3935,7 @@ local Library = {
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
+                    Active = true,
                     AnchorPoint = Vector2.new(0, 1),
                     Position = UDim2.new(0, 0, 1, 0),
                     Size = UDim2.new(1, 0, 0, 20),
@@ -3957,6 +3965,7 @@ local Library = {
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
+                    Active = true,
                     Position = UDim2.new(0, 1, 0, 1),
                     Size = UDim2.new(1, -2, 1, -2),
                     BorderSizePixel = 0,
@@ -3968,9 +3977,9 @@ local Library = {
                     Parent = Items["RealDropdown"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })
                 
                 Items["Icon"] = Library:Create("ImageLabel", {
@@ -4008,6 +4017,7 @@ local Library = {
                     TextSize = Library.FontSize,
                     Parent = Library.Holder.Instance,
                     Visible = false,
+                    Active = true,
                     TextColor3 = Color3.fromRGB(0, 0, 0),
                     Text = "",
                     AutoButtonColor = false,
@@ -4066,185 +4076,58 @@ local Library = {
                         return
                     end
 
-                    Dropdown.Value = Value
-
-                    for Index, Value in Value do
-                        local OptionData = Dropdown.Options[Value]
-                         
-                        if not OptionData then
-                            continue
-                        end
-
-                        OptionData.IsSelected = true 
-                        OptionData:ToggleState("Active")
+                    -- รีเซ็ตสถานะเก่าก่อน
+                    for _, Opt in Dropdown.Options do
+                        Opt.IsSelected = false
+                        Opt:ToggleState("Inactive")
                     end
 
-                    Flags[Dropdown.Flag] = Value
-                    Items["Value"].Instance.Text = table.concat(Value, ", ")
+                    local NewList = { }
+                    for _, Val in Value do
+                        local OptionData = Dropdown.Options[Val]
+                        if OptionData then
+                            OptionData.IsSelected = true 
+                            OptionData:ToggleState("Active")
+                            table.insert(NewList, Val)
+                        end
+                    end
+
+                    Dropdown.Value = NewList
+                    Flags[Dropdown.Flag] = NewList
+                    Items["Value"].Instance.Text = #NewList > 0 and table.concat(NewList, ", ") or "none"
                 else
                     if not Dropdown.Options[Value] then
                         return
                     end
 
                     local OptionData = Dropdown.Options[Value]
-
                     Dropdown.Value = Value
 
-                    for Index, Value in Dropdown.Options do
-                        if Value ~= OptionData then
-                            Value.IsSelected = false 
-                            Value:ToggleState("Inactive")
+                    for _, Opt in Dropdown.Options do
+                        if Opt ~= OptionData then
+                            Opt.IsSelected = false 
+                            Opt:ToggleState("Inactive")
                         else
-                            Value.IsSelected = true 
-                            Value:ToggleState("Active")
+                            Opt.IsSelected = true 
+                            Opt:ToggleState("Active")
                         end
                     end
 
                     Flags[Dropdown.Flag] = Value
-                    Items["Value"].Instance.Text = Value
+                    Items["Value"].Instance.Text = tostring(Value)
                 end
 
                 Library:SafeCall(Dropdown.Callback, Dropdown.Value)
             end
 
-            function Dropdown:Add(Value)
-                local OptionButton = Library:Create("TextButton", {
-                    Name = "\0",
-                    FontFace = Library.Font,
-                    TextSize = Library.FontSize,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    Parent = Items["OptionHolder"].Instance,
-                    TextColor3 = Library.Theme["Inactive Text"],
-                    Text = Value,
-                    AutoButtonColor = false,
-                    Size = UDim2.new(1, 0, 0, 0),
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    AutomaticSize = Enum.AutomaticSize.Y
-                }):AddToTheme({TextColor3 = 'Inactive Text'})
-
-                local OptionData = {
-                    Button = OptionButton,
-                    Name = Value,
-                    IsSelected = false
-                }
-
-                OptionButton:OnHover(function()
-                    if OptionData.IsSelected then return end 
-
-                    OptionButton:Tween({TextColor3 = Library.Theme.Text})
-                end, function()
-                    if OptionData.IsSelected then return end 
-
-                    OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]})
-                end)
-                
-                function OptionData:ToggleState(Value)
-                    if Value == "Active" then
-                        OptionButton:ChangeItemTheme({TextColor3 = "Accent"})
-                        OptionButton:Tween({TextColor3 = Library.Theme.Accent})
-                    else
-                        OptionButton:ChangeItemTheme({TextColor3 = "Inactive Text"})
-                        OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]})
-                    end
-                end
-
-                function OptionData:Set()
-                    Library:Thread(function()
-                        Items["Value"]:Tween({TextTransparency = 1})
-                        task.wait(0.1)
-                        Items["Value"]:Tween({TextTransparency = 0})
-                    end)
-
-                    OptionData.IsSelected = not OptionData.IsSelected
-
-                    if Dropdown.Multi then 
-                        local Index = table.find(Dropdown.Value, OptionData.Name)
-
-                        if Index then 
-                            table.remove(Dropdown.Value, Index)
-                        else
-                            table.insert(Dropdown.Value, OptionData.Name)
-                        end
-
-                        OptionData:ToggleState(Index and "Inactive" or "Active")
-
-                        Flags[Dropdown.Flag] = Dropdown.Value
-
-                        local TextFormat = #Dropdown.Value > 0 and table.concat(Dropdown.Value, ", ") or "none"
-                        Items["Value"].Instance.Text = TextFormat
-                    else
-                        if OptionData.IsSelected then 
-                            Dropdown.Value = OptionData.Name
-                            Flags[Dropdown.Flag] = OptionData.Name
-
-                            OptionData.IsSelected = true
-                            OptionData:ToggleState("Active")
-
-                            for Index, Value in Dropdown.Options do 
-                                if Value ~= OptionData then
-                                    Value.IsSelected = false 
-                                    Value:ToggleState("Inactive")
-                                end
-                            end
-
-                            Items["Value"].Instance.Text = OptionData.Name
-                        else
-                            Dropdown.Value = nil
-                            Flags[Dropdown.Flag] = nil
-
-                            OptionData.IsSelected = false
-                            OptionData:ToggleState("Inactive")
-
-                            Items["Value"].Instance.Text = "none"
-                        end
-                    end
-
-                    Library:SafeCall(Dropdown.Callback, Dropdown.Value)
-                end
-
-                OptionData.Button:Connect("MouseButton1Down", function()
-                    OptionData:Set()
-                end)
-
-                Dropdown.Options[OptionData.Name] = OptionData
-                return OptionData
-            end
-
-            function Dropdown:Remove(Option)
-                if Dropdown.Options[Option] then
-                    Dropdown.Options[Option].Button.Instance:Destroy()
-                    Dropdown.Options[Option] = nil
-                end
-            end
-
-            function Dropdown:Refresh(List)
-                for Index, Value in Dropdown.Options do 
-                    Dropdown:Remove(Value.Name)
-                end
-
-                for Index, Value in List do 
-                    Dropdown:Add(Value)
-                end
-            end
-
-            function Dropdown:SetText(Text)
-                Items["Text"].Instance.Text = tostring(Text)
-            end
-
-            function Dropdown:SetVisibility(Bool)
-                Items["Dropdown"].Instance.Visible = Bool 
-            end
-
             local Debounce = false 
             local OptionHolder = Items["OptionHolder"].Instance
             local RealDropdown = Items["RealDropdown"].Instance
-
             local IsSettings = Dropdown.Section and Dropdown.Section.IsSettings
 
             function Dropdown:SetOpen(Bool)
-                if Debounce then 
-                    return 
+                if Dropdown.IsOpen == Bool and not Debounce then
+                    return
                 end
 
                 Dropdown.IsOpen = Bool
@@ -4253,7 +4136,7 @@ local Library = {
                 Items["Icon"]:Tween({ Rotation = Bool and 180 or 0 }, DropInfo)
                 
                 if Dropdown.IsOpen then 
-                    Items["OptionHolder"].Instance.Visible = true
+                    OptionHolder.Visible = true
 
                     local Scale = Library:GetScreenScale()
                     OptionHolder.Position = Library:PopupPosition(RealDropdown, OptionHolder, 0)
@@ -4268,7 +4151,7 @@ local Library = {
                     end)
 
                     for Index, Value in Library.OpenFrames do 
-                        if Value ~= IsSettings and not Params.Parent then
+                        if Value ~= Dropdown and Value ~= IsSettings and not Params.Parent then
                             Value:SetOpen(false)
                         end
                     end
@@ -4304,12 +4187,142 @@ local Library = {
                 end
             end
 
+            function Dropdown:Add(Value)
+                local OptionButton = Library:Create("TextButton", {
+                    Name = "\0",
+                    FontFace = Library.Font,
+                    TextSize = Library.FontSize,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Parent = Items["OptionHolder"].Instance,
+                    TextColor3 = Library.Theme["Inactive Text"],
+                    Text = Value,
+                    AutoButtonColor = false,
+                    Active = true,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    AutomaticSize = Enum.AutomaticSize.Y
+                }):AddToTheme({TextColor3 = 'Inactive Text'})
+
+                local OptionData = {
+                    Button = OptionButton,
+                    Name = Value,
+                    IsSelected = false
+                }
+
+                OptionButton:OnHover(function()
+                    if OptionData.IsSelected then return end 
+                    OptionButton:Tween({TextColor3 = Library.Theme.Text})
+                end, function()
+                    if OptionData.IsSelected then return end 
+                    OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]})
+                end)
+                
+                function OptionData:ToggleState(State)
+                    if State == "Active" then
+                        OptionButton:ChangeItemTheme({TextColor3 = "Accent"})
+                        OptionButton:Tween({TextColor3 = Library.Theme.Accent})
+                    else
+                        OptionButton:ChangeItemTheme({TextColor3 = "Inactive Text"})
+                        OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]})
+                    end
+                end
+
+                function OptionData:Set()
+                    Library:Thread(function()
+                        Items["Value"]:Tween({TextTransparency = 1})
+                        task.wait(0.1)
+                        Items["Value"]:Tween({TextTransparency = 0})
+                    end)
+
+                    if Dropdown.Multi then 
+                        if type(Dropdown.Value) ~= "table" then
+                            Dropdown.Value = { }
+                        end
+
+                        OptionData.IsSelected = not OptionData.IsSelected
+                        local Index = table.find(Dropdown.Value, OptionData.Name)
+
+                        if OptionData.IsSelected then
+                            if not Index then
+                                table.insert(Dropdown.Value, OptionData.Name)
+                            end
+                            OptionData:ToggleState("Active")
+                        else
+                            if Index then
+                                table.remove(Dropdown.Value, Index)
+                            end
+                            OptionData:ToggleState("Inactive")
+                        end
+
+                        Flags[Dropdown.Flag] = Dropdown.Value
+                        local TextFormat = #Dropdown.Value > 0 and table.concat(Dropdown.Value, ", ") or "none"
+                        Items["Value"].Instance.Text = TextFormat
+                    else
+                        OptionData.IsSelected = true
+                        Dropdown.Value = OptionData.Name
+                        Flags[Dropdown.Flag] = OptionData.Name
+
+                        for _, Opt in Dropdown.Options do 
+                            if Opt ~= OptionData then
+                                Opt.IsSelected = false 
+                                Opt:ToggleState("Inactive")
+                            else
+                                Opt.IsSelected = true
+                                Opt:ToggleState("Active")
+                            end
+                        end
+
+                        Items["Value"].Instance.Text = OptionData.Name
+                        Dropdown:SetOpen(false)
+                    end
+
+                    Library:SafeCall(Dropdown.Callback, Dropdown.Value)
+                end
+
+                OptionData.Button:Connect("MouseButton1Down", function()
+                    if Library.IsSliding then return end
+                    OptionData:Set()
+                end)
+
+                Dropdown.Options[OptionData.Name] = OptionData
+                return OptionData
+            end
+
+            function Dropdown:Remove(Option)
+                if Dropdown.Options[Option] then
+                    Dropdown.Options[Option].Button.Instance:Destroy()
+                    Dropdown.Options[Option] = nil
+                end
+            end
+
+            function Dropdown:Refresh(List)
+                for Index, Value in Dropdown.Options do 
+                    Dropdown:Remove(Value.Name)
+                end
+
+                for Index, Value in List do 
+                    Dropdown:Add(Value)
+                end
+            end
+
+            function Dropdown:SetText(Text)
+                Items["Text"].Instance.Text = tostring(Text)
+            end
+
+            function Dropdown:SetVisibility(Bool)
+                Items["Dropdown"].Instance.Visible = Bool 
+            end
+
             Items["OptionHolder"]:VisibleCheck()
 
+            -- กดหน้าจอหรือที่ UI ส่วนอื่นเพื่อปิด Dropdown ได้ไว (รองรับทั้ง Mouse และ Touch)
             Library:Connect(UserInputService.InputBegan, function(Input)
-                if Input.UserInputType == Enum.UserInputType.MouseButton1 then
-                    if Dropdown.IsOpen and not Items["OptionHolder"]:IsMouseOverFrame() then
-                        Dropdown:SetOpen(false)
+                if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
+                    if Dropdown.IsOpen then
+                        if not Items["OptionHolder"]:IsMouseOverFrame(Input.Position) and not Items["RealDropdown"]:IsMouseOverFrame(Input.Position) then
+                            Dropdown:SetOpen(false)
+                        end
                     end
                 end
             end)
@@ -4330,6 +4343,12 @@ local Library = {
             end
 
             return setmetatable(Dropdown, Library)
+        end
+
+        Library.MultiDropdown = function(Self, Params)
+            Params = Params or { }
+            Params.Multi = true
+            return Library.Dropdown(Self, Params)
         end
 
         Library.List = function(Self, Params)
@@ -4406,9 +4425,9 @@ local Library = {
                     Parent = Items["SearchBackground"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })
                 
                 Items["Input"] = Library:Create("TextBox", {
@@ -4462,9 +4481,9 @@ local Library = {
                     Parent = Items["ListBackground"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })
                 
                 Items["Holder"] = Library:Create("ScrollingFrame", {
@@ -4569,11 +4588,9 @@ local Library = {
 
                 OptionButton:OnHover(function()
                     if OptionData.IsSelected then return end 
-
                     OptionButton:Tween({TextColor3 = Library.Theme.Text})
                 end, function()
                     if OptionData.IsSelected then return end 
-
                     OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]})
                 end)
                 
@@ -4629,6 +4646,7 @@ local Library = {
                 end
 
                 OptionData.Button:Connect("MouseButton1Down", function()
+                    if Library.IsSliding then return end
                     OptionData:Set()
                 end)
 
@@ -4907,9 +4925,9 @@ local Library = {
                     Parent = Items["Background"].Instance,
                     Rotation = 90,
                     Color = ColorSequence.new{
-                    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                    ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
-                }
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                    }
                 })
                 
                 Items["Input"] = Library:Create("TextBox", {
@@ -5010,6 +5028,13 @@ local Library = {
                         Items = { },
                         Callback = function(Value)
                             ThemeSelected = Value
+                            -- เปลี่ยนธีมทันทีเมื่อเลือกใน Dropdown
+                            if Value and Value ~= "" and isfile(ThemesFolder .. Value .. ".json") then
+                                local Success, Error = Library:LoadTheme(readfile(ThemesFolder .. Value .. ".json"))
+                                if not Success and Error then
+                                    Library:Notification("Failed to load theme " .. Value .. ": " .. tostring(Error), 3, Color3.fromRGB(255, 0, 0))
+                                end
+                            end
                         end
                     })
 
@@ -5025,18 +5050,14 @@ local Library = {
                     ThemingSection:Button({
                         Name = "Save",
                         Callback = function()
-                            if ThemeName then 
-                                if ThemeName == "" then 
-                                    return
-                                end
-
+                            if ThemeName and ThemeName ~= "" then 
                                 if isfile(ThemesFolder .. ThemeName .. ".json") then 
                                     Library:Notification("Saved theme "..ThemeName, 3, Library.Theme.Accent)
-                                    writefile(ThemesFolder .. ThemeName .. ".json", Library:GetConfig())
+                                    writefile(ThemesFolder .. ThemeName .. ".json", Library:GetTheme())
                                     return
                                 end
 
-                                writefile(ThemesFolder .. ThemeName .. ".json", Library:GetConfig())
+                                writefile(ThemesFolder .. ThemeName .. ".json", Library:GetTheme())
                                 Library:GetThemesList(ThemesDropdown)
                                 Library:Notification("Created theme "..ThemeName, 3, Library.Theme.Accent)
                             end
@@ -5046,18 +5067,18 @@ local Library = {
                     ThemingSection:Button({
                         Name = "Load",
                         Callback = function()
-                            if ThemeSelected then 
+                            if ThemeSelected and ThemeSelected ~= "" then 
                                 if not isfile(ThemesFolder .. ThemeSelected .. ".json") then
                                     Library:Notification("Theme does not exist", 3, Color3.fromRGB(255, 0, 0))
                                     return
                                 end
 
-                                local Success, Error = Library:LoadConfig(readfile(ThemesFolder .. ThemeSelected .. ".json"))
+                                local Success, Error = Library:LoadTheme(readfile(ThemesFolder .. ThemeSelected .. ".json"))
 
                                 if Success then 
                                     Library:Notification("Loaded theme "..ThemeSelected .. " succesfully", 3, Library.Theme.Accent)
                                 else
-                                    Library:Notification("Failed to load theme "..ThemeSelected .. " report this to the devs: "..Error, 3, Color3.fromRGB(255, 0, 0))
+                                    Library:Notification("Failed to load theme "..ThemeSelected .. " report this to the devs: "..tostring(Error), 3, Color3.fromRGB(255, 0, 0))
                                 end
                             end
                         end
@@ -5066,7 +5087,7 @@ local Library = {
                     ThemingSection:Button({
                         Name = "Delete",
                         Callback = function()
-                            if ThemeSelected then 
+                            if ThemeSelected and ThemeSelected ~= "" then 
                                 if not isfile(ThemesFolder .. ThemeSelected .. ".json") then
                                     Library:Notification("Theme does not exist", 3, Color3.fromRGB(255, 0, 0))
                                     return
@@ -5164,11 +5185,7 @@ local Library = {
                     ConfigsSection:Button({
                         Name = "Create",
                         Callback = function()
-                            if ConfigName then 
-                                if ConfigName == "" then 
-                                    return
-                                end
-
+                            if ConfigName and ConfigName ~= "" then 
                                 if isfile(ConfigsFolder .. ConfigName .. ".json") then 
                                     Library:Notification("Config with the name "..ConfigName.." already exists", 3, Color3.fromRGB(255, 0, 0))
                                     return
@@ -5195,7 +5212,7 @@ local Library = {
                                 if Success then 
                                     Library:Notification("Loaded config "..ConfigSelected .. " succesfully", 3, Library.Theme.Accent)
                                 else
-                                    Library:Notification("Failed to load config "..ConfigSelected .. " report this to the devs: "..Error, 3, Color3.fromRGB(255, 0, 0))
+                                    Library:Notification("Failed to load config "..ConfigSelected .. " report this to the devs: "..tostring(Error), 3, Color3.fromRGB(255, 0, 0))
                                 end
                             end
                         end
