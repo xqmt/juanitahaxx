@@ -1,20 +1,5 @@
-local fontUrl = "https://raw.githubusercontent.com/viera1337/primordial/main/Smallest_Pixel_7.ttf"
-local fontFileName = "smallest_pixel_7.ttf"
-local jsonFileName = "smallest_pixel_7.json"
-
 --[[
-    Code is not as clean as it could be but it works
-    
-    Made by samet
-    This is a FREE ui release made by me (samet) on May 30 to celebrate my birthday, If anyone is selling this they are scammers.
-    The design credits for the ui goes to eskolzz. It was brought to life in luau by me.
-
-    MY ONLY ACCOUNT IS: c1bg4
-
-    If you want to commission a ui:
-    https://discord.gg/ASjjYNnPkP
-
-    Please give credit if used or modified.
+    juanitahaxx modified - made with gemini helium - credit sametexe
 ]]
 
 if getgenv().Library then
@@ -29,6 +14,7 @@ local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
 local TweenService = game:GetService("TweenService")
 local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local CoreGui = cloneref(game:GetService("CoreGui"))
 
 gethui = gethui or function() return CoreGui end
@@ -39,6 +25,8 @@ local GuiInset = GuiService:GetGuiInset().Y
 local Mouse = cloneref(LocalPlayer:GetMouse())
 
 local GLOW_TRANSPARENCY = 0.8999999761581421
+local BACKDROP_TRANSPARENCY = 0.55
+local BACKDROP_BLUR_SIZE = 8
 
 local Library = { 
     Flags = { },
@@ -51,8 +39,8 @@ local Library = {
         Themes = "/Themes"
     },
 
-    FontSize = 12,
-    FontName = "Default",
+    FontSize = 9,
+    FontName = "Smallest Pixel 7",
     Fonts = { },
 
     Animation = {
@@ -100,6 +88,9 @@ local Library = {
     GlowElements = { },
     TextObjects = { },
 
+    BackdropHolder = nil,
+    BackdropFrame = nil,
+    BlurEffect = nil,
     Holder = nil,
     UnusedHolder = nil,
 
@@ -435,6 +426,10 @@ local Library = {
         end
 
         local function LoadSmallestPixel7()
+            local fontUrl = "https://raw.githubusercontent.com/viera1337/primordial/main/Smallest_Pixel_7.ttf"
+            local fontFileName = "smallest_pixel_7.ttf"
+            local jsonFileName = "smallest_pixel_7.json"
+
             local Ok, Result = pcall(function()
                 if not isfile(fontFileName) then
                     writefile(fontFileName, game:HttpGet(fontUrl))
@@ -468,7 +463,7 @@ local Library = {
         })
 
         Library.Fonts["Smallest Pixel 7"] = LoadSmallestPixel7()
-        Library.Font = Library.Fonts["Default"]
+        Library.Font = Library.Fonts["Smallest Pixel 7"] or Library.Fonts["Default"]
     end
 
     Library.SetFont = function(Self, Name)
@@ -486,7 +481,7 @@ local Library = {
     end
 
     Library.SetFontSize = function(Self, Size)
-        Size = math.clamp(tonumber(Size) or 12, 6, 24)
+        Size = math.clamp(tonumber(Size) or 9, 6, 24)
         Library.FontSize = Size
 
         for _, Obj in Library.TextObjects do
@@ -503,6 +498,14 @@ local Library = {
 
         for _, Thread in Library.Threads do 
             coroutine.close(Thread)
+        end
+
+        if Self.BlurEffect then
+            Self.BlurEffect:Destroy()
+        end
+
+        if Self.BackdropHolder then
+            Self.BackdropHolder.Instance:Destroy()
         end
 
         if Self.Holder then 
@@ -1188,9 +1191,37 @@ local Library = {
         Element:Refresh(ReturnList)
     end
 
+    -- Full-screen Dark Backdrop + Subtle Blur
+    Library.BackdropHolder = Library:Create("ScreenGui", {
+        Parent = gethui(),
+        IgnoreGuiInset = true,
+        DisplayOrder = 1,
+        Name = "\0",
+        ZIndexBehavior = Enum.ZIndexBehavior.Global,
+        ResetOnSpawn = false
+    })
+
+    Library.BackdropFrame = Library:Create("Frame", {
+        Parent = Library.BackdropHolder.Instance,
+        Name = "\0",
+        Size = UDim2.new(1, 0, 1, 0),
+        Position = UDim2.new(0, 0, 0, 0),
+        BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+        BackgroundTransparency = BACKDROP_TRANSPARENCY,
+        BorderSizePixel = 0,
+        Visible = true
+    })
+
+    local BlurEffect = Instance.new("BlurEffect")
+    BlurEffect.Size = BACKDROP_BLUR_SIZE
+    BlurEffect.Enabled = true
+    BlurEffect.Parent = Lighting
+    Library.BlurEffect = BlurEffect
+
     Library.Holder = Library:Create("ScreenGui", {
         Parent = gethui(),
         IgnoreGuiInset = true,
+        DisplayOrder = 2,
         Name = "\0",
         ZIndexBehavior = Enum.ZIndexBehavior.Global,
         ResetOnSpawn = false
@@ -1199,6 +1230,7 @@ local Library = {
     Library.NotifHolder = Library:Create("ScreenGui", {
         Parent = gethui(),
         IgnoreGuiInset = true,
+        DisplayOrder = 3,
         Name = "\0",
         ZIndexBehavior = Enum.ZIndexBehavior.Global,
         ResetOnSpawn = false
@@ -2812,7 +2844,7 @@ local Library = {
             local Items = { } do 
                 Library.UIScaleObject = Library:Create("UIScale", {
                     Parent = Library.Holder.Instance,
-                    Scale = IsMobile and 0.8 or 1
+                    Scale = 1
                 })
 
                 Items["Outline"] = Library:Create("Frame", {
@@ -2913,6 +2945,44 @@ local Library = {
             end
 
             local WindowFade = CreateFadeController(Items["Outline"].Instance)
+            local BackdropToken = 0
+
+            local function SetBackdrop(Show)
+                BackdropToken += 1
+                local MyToken = BackdropToken
+                local Info = TweenInfo.new(Show and 0.24 or 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
+                if Library.BackdropFrame and Library.BackdropFrame.Instance then
+                    if Show then
+                        Library.BackdropFrame.Instance.Visible = true
+                        Library.BackdropFrame:Tween({ BackgroundTransparency = BACKDROP_TRANSPARENCY }, Info)
+                    else
+                        local Tw = Library.BackdropFrame:Tween({ BackgroundTransparency = 1 }, Info)
+                        if Tw then
+                            Tw.Completed:Once(function()
+                                if BackdropToken == MyToken and Library and Library.BackdropFrame then
+                                    Library.BackdropFrame.Instance.Visible = false
+                                end
+                            end)
+                        end
+                    end
+                end
+
+                if Library.BlurEffect then
+                    if Show then
+                        Library.BlurEffect.Enabled = true
+                        TweenService:Create(Library.BlurEffect, Info, { Size = BACKDROP_BLUR_SIZE }):Play()
+                    else
+                        local Tw = TweenService:Create(Library.BlurEffect, Info, { Size = 0 })
+                        Tw:Play()
+                        Tw.Completed:Once(function()
+                            if BackdropToken == MyToken and Library and Library.BlurEffect then
+                                Library.BlurEffect.Enabled = false
+                            end
+                        end)
+                    end
+                end
+            end
 
             function Window:SetOpen(Bool)
                 if Window.IsOpen == Bool then
@@ -2920,6 +2990,7 @@ local Library = {
                 end
 
                 Window.IsOpen = Bool
+                SetBackdrop(Bool)
 
                 if Bool then
                     WindowFade:FadeIn(0.24)
@@ -5361,7 +5432,7 @@ local Library = {
                         Name = "Font",
                         Flag = "MenuFont",
                         Items = { "Default", "Smallest Pixel 7" },
-                        Default = "Default",
+                        Default = "Smallest Pixel 7",
                         Callback = function(Value)
                             Library:SetFont(Value)
                         end
@@ -5384,7 +5455,7 @@ local Library = {
                         Name = "UI Scale",
                         Flag = "UIScale",
                         Items = { "80%", "100%", "125%", "150%" },
-                        Default = IsMobile and "80%" or "100%",
+                        Default = "100%",
                         Callback = function(Value)
                             local ScaleMap = {
                                 ["80%"] = 0.8,
