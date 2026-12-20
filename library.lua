@@ -3020,14 +3020,15 @@ local Library = {
 
                 Items["RightImage"] = Library:Create("ImageLabel", {
                     Name = "\0",
-                    Parent = Items["Pages"].Instance,
-                    LayoutOrder = 999,
+                    Parent = Items["Background"].Instance,
+                    AnchorPoint = Vector2.new(1, 1),
+                    Position = UDim2.new(1, -6, 0, 2),
                     Image = Library.RightImageId,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     ScaleType = Enum.ScaleType.Fit,
-                    Size = UDim2.new(0, 22, 0, 22),
-                    ZIndex = 2,
+                    Size = UDim2.new(0, 110, 0, 110),
+                    ZIndex = 3,
                     ImageTransparency = Library.RightImageEnabled and 0 or 1,
                     Visible = Library.RightImageEnabled
                 })
