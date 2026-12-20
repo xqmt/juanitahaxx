@@ -92,6 +92,9 @@ local Library = {
     BlurBackdropEnabled = true,
     RightImageEnabled = true,
     RightImageId = "rbxassetid://6029829105",
+    RightImageX = 2,
+    RightImageY = 12,
+    RightImageSize = 150,
     BackdropHolder = nil,
     BackdropFrame = nil,
     BlurEffect = nil,
@@ -563,6 +566,45 @@ local Library = {
             else
                 RightImg.Instance.Visible = false
             end
+        end
+    end
+
+    Library.SetRightImageId = function(Self, Id)
+        Id = tostring(Id or ""):gsub("^%s+", ""):gsub("%s+$", "")
+        if Id == "" then return end
+
+        if tonumber(Id) then
+            Id = "rbxassetid://" .. Id
+        end
+
+        Library.RightImageId = Id
+        local Window = Library.CurrentWindow
+        if Window and Window.Items and Window.Items["RightImage"] then
+            Window.Items["RightImage"].Instance.Image = Id
+        end
+    end
+
+    Library.SetRightImagePosition = function(Self, X, Y)
+        if X ~= nil then
+            Library.RightImageX = tonumber(X) or Library.RightImageX
+        end
+        if Y ~= nil then
+            Library.RightImageY = tonumber(Y) or Library.RightImageY
+        end
+
+        local Window = Library.CurrentWindow
+        if Window and Window.Items and Window.Items["RightImage"] then
+            Window.Items["RightImage"].Instance.Position = UDim2.new(1, Library.RightImageX, 0, Library.RightImageY)
+        end
+    end
+
+    Library.SetRightImageSize = function(Self, Size)
+        Size = math.clamp(tonumber(Size) or Library.RightImageSize, 20, 400)
+        Library.RightImageSize = Size
+
+        local Window = Library.CurrentWindow
+        if Window and Window.Items and Window.Items["RightImage"] then
+            Window.Items["RightImage"].Instance.Size = UDim2.new(0, Size, 0, Size)
         end
     end
 
@@ -3022,12 +3064,12 @@ local Library = {
                     Name = "\0",
                     Parent = Items["Background"].Instance,
                     AnchorPoint = Vector2.new(1, 1),
-                    Position = UDim2.new(1, 2, 0, 12),
+                    Position = UDim2.new(1, Library.RightImageX, 0, Library.RightImageY),
                     Image = Library.RightImageId,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     ScaleType = Enum.ScaleType.Fit,
-                    Size = UDim2.new(0, 150, 0, 150),
+                    Size = UDim2.new(0, Library.RightImageSize, 0, Library.RightImageSize),
                     ZIndex = 3,
                     ImageTransparency = Library.RightImageEnabled and 0 or 1,
                     Visible = Library.RightImageEnabled
@@ -5524,6 +5566,56 @@ local Library = {
                         Default = true,
                         Callback = function(Value)
                             Library:SetRightImage(Value)
+                        end
+                    })
+
+                    MenuSection:Textbox({
+                        Name = "Custom Image",
+                        Flag = "MenuRightImageId",
+                        Default = Library.RightImageId,
+                        Placeholder = "Asset ID หรือ rbxassetid://...",
+                        Finished = true,
+                        Callback = function(Value)
+                            Library:SetRightImageId(Value)
+                        end
+                    })
+
+                    MenuSection:Slider({
+                        Name = "Image X Position",
+                        Flag = "MenuRightImageX",
+                        Min = -300,
+                        Max = 300,
+                        Default = Library.RightImageX,
+                        Decimals = 1,
+                        Suffix = "px",
+                        Callback = function(Value)
+                            Library:SetRightImagePosition(Value, nil)
+                        end
+                    })
+
+                    MenuSection:Slider({
+                        Name = "Image Y Position",
+                        Flag = "MenuRightImageY",
+                        Min = -300,
+                        Max = 300,
+                        Default = Library.RightImageY,
+                        Decimals = 1,
+                        Suffix = "px",
+                        Callback = function(Value)
+                            Library:SetRightImagePosition(nil, Value)
+                        end
+                    })
+
+                    MenuSection:Slider({
+                        Name = "Image Size",
+                        Flag = "MenuRightImageSize",
+                        Min = 20,
+                        Max = 400,
+                        Default = Library.RightImageSize,
+                        Decimals = 1,
+                        Suffix = "px",
+                        Callback = function(Value)
+                            Library:SetRightImageSize(Value)
                         end
                     })
 
