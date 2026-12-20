@@ -90,8 +90,6 @@ local Library = {
 
     DarkBackdropEnabled = true,
     BlurBackdropEnabled = true,
-    CustomBackgroundEnabled = false,
-    CustomBackgroundId = "rbxassetid://116564991970401",
     RightImageEnabled = true,
     RightImageId = "rbxassetid://6029829105",
     RightImageX = 90,
@@ -542,47 +540,6 @@ local Library = {
                     end
                 end)
             end
-        end
-    end
-
-    Library.SetCustomBackground = function(Self, Bool)
-        Library.CustomBackgroundEnabled = Bool
-        local Window = Library.CurrentWindow
-        if not Window or not Window.Items or not Window.Items["CustomBackground"] then return end
-
-        local BgImg = Window.Items["CustomBackground"]
-        local ShouldShow = Bool and Window.IsOpen
-        local Info = TweenInfo.new(ShouldShow and 0.24 or 0.18, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-
-        if ShouldShow then
-            BgImg.Instance.Visible = true
-            BgImg:Tween({ ImageTransparency = 0 }, Info)
-        else
-            local Tw = BgImg:Tween({ ImageTransparency = 1 }, Info)
-            if Tw then
-                Tw.Completed:Once(function()
-                    if Library and BgImg and BgImg.Instance and not Library.CustomBackgroundEnabled then
-                        BgImg.Instance.Visible = false
-                    end
-                end)
-            else
-                BgImg.Instance.Visible = false
-            end
-        end
-    end
-
-    Library.SetCustomBackgroundId = function(Self, Id)
-        Id = tostring(Id or ""):gsub("^%s+", ""):gsub("%s+$", "")
-        if Id == "" then return end
-
-        if tonumber(Id) then
-            Id = "rbxassetid://" .. Id
-        end
-
-        Library.CustomBackgroundId = Id
-        local Window = Library.CurrentWindow
-        if Window and Window.Items and Window.Items["CustomBackground"] then
-            Window.Items["CustomBackground"].Instance.Image = Id
         end
     end
 
@@ -3037,23 +2994,8 @@ local Library = {
                     Position = UDim2.new(0, 1, 0, 1),
                     Size = UDim2.new(1, -2, 1, -2),
                     BorderSizePixel = 0,
-                    ClipsDescendants = true,
                     BackgroundColor3 = Library.Theme["Background"]
                 }):AddToTheme({BackgroundColor3 = 'Background'})
-
-                Items["CustomBackground"] = Library:Create("ImageLabel", {
-                    Name = "\0",
-                    Parent = Items["Background"].Instance,
-                    Size = UDim2.new(1, 0, 1, 0),
-                    Position = UDim2.new(0, 0, 0, 0),
-                    Image = Library.CustomBackgroundId,
-                    BackgroundTransparency = 1,
-                    BorderSizePixel = 0,
-                    ScaleType = Enum.ScaleType.Crop,
-                    ZIndex = 0,
-                    ImageTransparency = Library.CustomBackgroundEnabled and 0 or 1,
-                    Visible = Library.CustomBackgroundEnabled
-                })
                 
                 Items["Liner"] = Library:Create("Frame", {
                     Name = "\0",
@@ -5619,26 +5561,6 @@ local Library = {
                     })
 
                     MenuSection:Toggle({
-                        Name = "Custom Background",
-                        Flag = "MenuCustomBackground",
-                        Default = Library.CustomBackgroundEnabled,
-                        Callback = function(Value)
-                            Library:SetCustomBackground(Value)
-                        end
-                    })
-
-                    MenuSection:Textbox({
-                        Name = "Custom Background ID",
-                        Flag = "MenuCustomBackgroundId",
-                        Default = Library.CustomBackgroundId,
-                        Placeholder = "Asset ID หรือ rbxassetid://...",
-                        Finished = true,
-                        Callback = function(Value)
-                            Library:SetCustomBackgroundId(Value)
-                        end
-                    })
-
-                    MenuSection:Toggle({
                         Name = "Right Image",
                         Flag = "MenuRightImage",
                         Default = true,
@@ -5651,7 +5573,7 @@ local Library = {
                         Name = "Custom Image",
                         Flag = "MenuRightImageId",
                         Default = Library.RightImageId,
-                        Placeholder = "Asset ID หรือ rbxassetid://...",
+                        Placeholder = "rbxassetid://...",
                         Finished = true,
                         Callback = function(Value)
                             Library:SetRightImageId(Value)
