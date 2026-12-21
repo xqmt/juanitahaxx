@@ -111,6 +111,9 @@ local Library = {
     FadeControllers = { },
     TextObjects = { },
 
+    TitleAnimationEnabled = true,
+    TitleRainbowPastel = false,
+
     DarkBackdropEnabled = true,
     BlurBackdropEnabled = true,
     RightImageEnabled = true,
@@ -118,8 +121,6 @@ local Library = {
     RightImageX = 90,
     RightImageY = 45,
     RightImageSize = 220,
-    TitleAnimationEnabled = true,
-    TitleAnimationMode = "Default",
     BackdropHolder = nil,
     BackdropFrame = nil,
     BlurEffect = nil,
@@ -807,6 +808,14 @@ local Library = {
         end
     end
 
+    Library.SetTitleAnimation = function(Self, Bool)
+        Library.TitleAnimationEnabled = Bool
+    end
+
+    Library.SetTitleRainbowPastel = function(Self, Bool)
+        Library.TitleRainbowPastel = Bool
+    end
+
     Library.Exit = function(Self)
         for _, Connection in Library.Connections do 
             Connection:Disconnect()
@@ -938,7 +947,6 @@ local Library = {
             return 
         end
 
-        -- เก็บเฉพาะ Tween ของ Property สีแยกไว้ เพื่อยกเลิกได้ทันทีเมื่อเปลี่ยน Theme
         local NewTween = TweenService:Create(Object, Info, Properties)
         local HasColorProp = false
         for Prop in Properties do
@@ -982,7 +990,6 @@ local Library = {
             end
         end
 
-        -- อัปเดตสไตล์ขอบ Toggle ทันทีเมื่อเปิด/ปิด Glow
         for _, UpdateFn in Library.ToggleUpdaters do
             UpdateFn()
         end
@@ -1621,7 +1628,7 @@ local Library = {
         ResetOnSpawn = false
     })
 
-    -- Preset Themes ทั้งหมด 12 ธีม (คัดเฉพาะยอดนิยมและสวยที่สุด)
+    -- Preset Themes ทั้งหมด 12 ธีม
     local PresetThemesFolder = Library.Directory .. Library.Folders.Themes .. "/"
     local function SavePresetTheme(Name, T)
         local Payload = {
@@ -1641,7 +1648,6 @@ local Library = {
     end
 
     local BuiltInPresets = {
-        -- HvH / Classic Inspired
         ["Gamesense"] = {
             Accent = "#a6e22e", Risky = "#ff5555", Background = "#101010", Inline = "#171717",
             Outline = "#2a2a2a", Border = "#070707", Element = "#212121", Element2 = "#2f2f2f",
@@ -1662,8 +1668,6 @@ local Library = {
             Outline = "#2c2c34", Border = "#09090b", Element = "#202026", Element2 = "#2e2e36",
             Hovered = "#393944", Text = "#e8e4e6", InactiveText = "#807a7e"
         },
-
-        -- Popular Dev Themes
         ["Tokyo Night"] = {
             Accent = "#7aa2f7", Risky = "#f7768e", Background = "#16161e", Inline = "#1a1b26",
             Outline = "#292e42", Border = "#0e0e14", Element = "#24283b", Element2 = "#333952",
@@ -1684,8 +1688,6 @@ local Library = {
             Outline = "#3b4252", Border = "#14171d", Element = "#2e3440", Element2 = "#3e4656",
             Hovered = "#4c566a", Text = "#eceff4", InactiveText = "#818a9c"
         },
-
-        -- Dark / Aesthetic
         ["Midnight"] = {
             Accent = "#b0b0e0", Risky = "#ff5c5c", Background = "#0d0d10", Inline = "#141419",
             Outline = "#30303a", Border = "#08080c", Element = "#202028", Element2 = "#2e2e38",
@@ -1717,6 +1719,8 @@ local Library = {
         local SliderInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
         local DropOpenInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
         local DropCloseInfo = TweenInfo.new(0.20, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        local HoverInInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        local HoverOutInfo = TweenInfo.new(0.30, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
 
         Library.CreateColorpicker = function(Self, Data)
             local Colorpicker = {
@@ -1746,7 +1750,6 @@ local Library = {
             end
 
             local Items = { } do 
-                -- ปุ่ม Colorpicker แบบไร้ขอบ + พื้นหลังโปร่งใสกันขอบสีเทาแลบตอนปรับสีดำ
                 Items["ColorpickerButton"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
@@ -1800,11 +1803,9 @@ local Library = {
                     }
                 })
 
-                -- Glow ชั้นนอก (ลดความสว่างลงนิดหนึ่ง)
                 Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 14, 1, 0.68)
                 Library:RegisterGlow(Items["Glow"], nil, 0.68, GetAmbientGlowTrans)
 
-                -- Glow ชั้นใน (ลดความเข้มและระยะ spread ลง)
                 Items["InnerGlow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 4, 2, 0.56)
                 Library:RegisterGlow(Items["InnerGlow"], nil, 0.56, GetCoreGlowTrans)
 
@@ -2383,7 +2384,6 @@ local Library = {
                     PaddingLeft = UDim.new(0, 6)
                 })             
                 
-                -- แก้บัคยืดยาว: เอา AutomaticSize ออกจาก KeybindWindow ที่มี Shadow
                 Items["KeybindWindow"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
@@ -2443,9 +2443,9 @@ local Library = {
             end
 
             Items["KeyButton"]:OnHover(function()
-                Items["KeyButton"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]})
+                Items["KeyButton"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, HoverInInfo)
             end, function()
-                Items["KeyButton"]:Tween({BackgroundColor3 = Library.Theme.Element})
+                Items["KeyButton"]:Tween({BackgroundColor3 = Library.Theme.Element}, HoverOutInfo)
             end)
 
             local KeybindWindow = Items["KeybindWindow"].Instance
@@ -2789,7 +2789,6 @@ local Library = {
             }
 
             local Items = { } do 
-                -- แก้บัคยืดยาว: เอา AutomaticSize ออกจากกรอบนอกที่มี Shadow
                 Items["Watermark"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Library.Holder.Instance,
@@ -2808,7 +2807,6 @@ local Library = {
 
                 Items["Shadow"] = CreateShadow(Items["Watermark"].Instance, CORNER.Popup, 0, 1, 5)
 
-                -- Topbar gradient ไล่สีจางไปด้านขวา
                 Items["Liner"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Watermark"].Instance,
@@ -2822,7 +2820,6 @@ local Library = {
                 AddCorner(Items["Liner"], CORNER.Tiny)
                 AddRightFadeGradient(Items["Liner"], 0, 0.25, 0.95)
                 
-                -- แยก Padding Wrapper เพื่อไม่ให้กระทบ Shadow และ Liner
                 Items["ContentWrap"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Watermark"].Instance,
@@ -3175,7 +3172,6 @@ local Library = {
             end
         
             local Items = {} do
-                -- แก้บัคยืดยาว: เอา AutomaticSize ออกจาก Notification ที่มี Shadow
                 Items["Notification"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Library.NotifHolder.Instance,
@@ -3382,7 +3378,6 @@ local Library = {
                     BackgroundTransparency = 1
                 })
 
-                -- Soft Modern Topbar Background (Gradient ไล่สีจางไปด้านขวา)
                 Items["TopbarBg"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Background"].Instance,
@@ -3396,7 +3391,6 @@ local Library = {
                 AddCorner(Items["TopbarBg"], CORNER.Window)
                 AddRightFadeGradient(Items["TopbarBg"], 0.1, 0.55, 1)
 
-                -- Topbar Accent Liner (Gradient ไล่สีด้านขวา - ลบ Glow ออกแล้ว)
                 Items["Liner"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Background"].Instance,
@@ -3507,7 +3501,7 @@ local Library = {
                 end
             end)
 
-            -- Smooth Title Animation (รองรับ Default Wave และ Type Delete)
+            -- Smooth Title Animation (รองรับเปิด/ปิด + Rainbow Pastel Text)
             local BarHeight = 32
             local TitleHolder = Library:Create("Frame", {
                 Name = "\0",
@@ -3526,8 +3520,10 @@ local Library = {
             local WaveSpeed = 2.0
             local WaveSpacing = 0.42
             local WavePhase = 0
+            local RainbowPhase = 0
             local SmoothDt = 1 / 60
             local FollowSpeed = 14
+            local WasRainbow = false
 
             local Letters = { }
 
@@ -3555,15 +3551,6 @@ local Library = {
                 }
             end
 
-            -- ตัวแปรสำหรับโหมด Type Delete
-            local TypeTimer = 0
-            local TypeIndex = #Window.Name
-            local TypeState = "typing" -- "typing", "hold_full", "deleting", "hold_empty"
-            local TypeSpeed = 0.11
-            local DeleteSpeed = 0.06
-            local HoldFullTime = 1.2
-            local HoldEmptyTime = 0.45
-
             Library:Connect(RunService.RenderStepped, function(dt)
                 if not Window.IsOpen then return end
 
@@ -3571,66 +3558,33 @@ local Library = {
                 SmoothDt += (ClampedDt - SmoothDt) * 0.15
                 local Alpha = 1 - math.exp(-FollowSpeed * ClampedDt)
 
-                if not Library.TitleAnimationEnabled then
-                    for Index = 1, #Letters do
-                        local Data = Letters[Index]
-                        Data.CurrentY += (BaseYScale - Data.CurrentY) * Alpha
-                        Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
-                        Data.Inst.Visible = true
-                    end
-                    return
-                end
-
-                if Library.TitleAnimationMode == "Type Delete" then
-                    TypeTimer += ClampedDt
-
-                    if TypeState == "typing" then
-                        if TypeTimer >= TypeSpeed then
-                            TypeTimer = 0
-                            TypeIndex += 1
-                            if TypeIndex >= #Letters then
-                                TypeIndex = #Letters
-                                TypeState = "hold_full"
-                            end
-                        end
-                    elseif TypeState == "hold_full" then
-                        if TypeTimer >= HoldFullTime then
-                            TypeTimer = 0
-                            TypeState = "deleting"
-                        end
-                    elseif TypeState == "deleting" then
-                        if TypeTimer >= DeleteSpeed then
-                            TypeTimer = 0
-                            TypeIndex -= 1
-                            if TypeIndex <= 0 then
-                                TypeIndex = 0
-                                TypeState = "hold_empty"
-                            end
-                        end
-                    elseif TypeState == "hold_empty" then
-                        if TypeTimer >= HoldEmptyTime then
-                            TypeTimer = 0
-                            TypeState = "typing"
-                        end
-                    end
-
-                    for Index = 1, #Letters do
-                        local Data = Letters[Index]
-                        Data.CurrentY += (BaseYScale - Data.CurrentY) * Alpha
-                        Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
-                        Data.Inst.Visible = (Index <= TypeIndex)
-                    end
-                else
+                if Library.TitleAnimationEnabled then
                     WavePhase += SmoothDt * WaveSpeed
+                end
 
-                    for Index = 1, #Letters do 
-                        local Data = Letters[Index]
-                        local TargetY = BaseYScale + (math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale)
-                        Data.CurrentY += (TargetY - Data.CurrentY) * Alpha
-                        Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
-                        Data.Inst.Visible = true
+                local RainbowOn = Library.TitleRainbowPastel
+                if RainbowOn then
+                    RainbowPhase += SmoothDt * 0.35
+                end
+
+                for Index = 1, #Letters do 
+                    local Data = Letters[Index]
+                    local TargetY = BaseYScale
+                    if Library.TitleAnimationEnabled then
+                        TargetY = BaseYScale + (math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale)
+                    end
+                    Data.CurrentY += (TargetY - Data.CurrentY) * Alpha
+                    Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
+
+                    if RainbowOn then
+                        local Hue = (RainbowPhase - (Index * 0.065)) % 1
+                        Data.Inst.TextColor3 = Color3.fromHSV(Hue, 0.38, 1)
+                    elseif WasRainbow then
+                        Data.Inst.TextColor3 = Library.Theme["Accent"]
                     end
                 end
+
+                WasRainbow = RainbowOn
             end)
 
             -- Mobile Toggle UI (ซ้ายบน - ขึ้นเฉพาะมือถือ)
@@ -3848,10 +3802,10 @@ local Library = {
 
             Items["Inactive"]:OnHover(function()
                 if Page.Active then return end 
-                Items["Inactive"]:Tween({TextColor3 = Library.Theme.Text})
+                Items["Inactive"]:Tween({TextColor3 = Library.Theme.Text}, HoverInInfo)
             end, function()
                 if Page.Active then return end 
-                Items["Inactive"]:Tween({TextColor3 = Library.Theme["Inactive Text"]})
+                Items["Inactive"]:Tween({TextColor3 = Library.Theme["Inactive Text"]}, HoverOutInfo)
             end)
 
             function Page:Turn()
@@ -3926,7 +3880,6 @@ local Library = {
                 AddCorner(Items["Section"], CORNER.Section)
                 AddStroke(Items["Section"], "Outline", 1, 0.25)
 
-                -- Modern Section Header Bar (ไล่สีจางไปขวา)
                 Items["Header"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Section"].Instance,
@@ -4045,7 +3998,6 @@ local Library = {
                 }):AddToTheme({BackgroundColor3 = 'Border'})
                 AddCorner(Items["Outline"], CORNER.Toggle)
 
-                -- เริ่มต้นแบบซ่อน (StartHidden = true) กัน Glow ขึ้นก่อนเปิด Toggle
                 Items["Glow"] = CreateGlow(
                     Items["Outline"].Instance,
                     Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Accent"],
@@ -4207,12 +4159,14 @@ local Library = {
 
             local function OnHoverEnter()
                 if Toggle.Value then return end 
-                Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, FadeInfo)
+                Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, HoverInInfo)
+                Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Text"]}, HoverInInfo)
             end
 
             local function OnHoverLeave()
                 if Toggle.Value then return end 
-                Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, FadeInfo)
+                Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, HoverOutInfo)
+                Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Inactive Text"]}, HoverOutInfo)
             end
 
             Items["Outline"]:OnHover(OnHoverEnter, OnHoverLeave)
@@ -4356,7 +4310,6 @@ local Library = {
                 return NewKeybind
             end
 
-            -- ปุ่ม Settings สำหรับ Toggle เท่านั้น
             function Toggle:Settings(Data)
                 Data = Data or { }
 
@@ -4387,7 +4340,6 @@ local Library = {
                         LayoutOrder = 99
                     }):AddToTheme({ ImageColor3 = "Inactive Text" })
 
-                    -- แก้บัคยืดยาว: เอา AutomaticSize ออกจาก Window ที่มี Shadow
                     SItems["Window"] = Library:Create("TextButton", {
                         Name = "\0",
                         FontFace = Library.Font,
@@ -4410,7 +4362,6 @@ local Library = {
 
                     SItems["Shadow"] = CreateShadow(SItems["Window"].Instance, CORNER.Popup, SettingsZIndex - 1)
 
-                    -- Topbar liner (ลบ Glow ออกแล้ว)
                     SItems["Liner"] = Library:Create("Frame", {
                         Name = "\0",
                         Parent = SItems["Window"].Instance,
@@ -4496,10 +4447,10 @@ local Library = {
 
                 SItems["Button"]:OnHover(function()
                     if Settings.IsOpen then return end
-                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Text"] }, FadeInfo)
+                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Text"] }, HoverInInfo)
                 end, function()
                     if Settings.IsOpen then return end
-                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Inactive Text"] }, FadeInfo)
+                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Inactive Text"] }, HoverOutInfo)
                 end)
 
                 function Settings:SetOpen(Bool)
@@ -4568,19 +4519,6 @@ local Library = {
                     return NewTextbox
                 end
 
-                function Settings:Dropdown(Params)
-                    Params = Params or { }
-                    Params.Parent = SItems["Content"]
-                    local NewDropdown = Library.Dropdown(SettingsProxy, Params)
-                    if NewDropdown and NewDropdown.Items and NewDropdown.Items["Dropdown"] then
-                        ElevateZIndex(NewDropdown.Items["Dropdown"].Instance, SettingsZIndex + 1)
-                    end
-                    if NewDropdown then
-                        table.insert(Settings.ChildPopups, NewDropdown)
-                    end
-                    return NewDropdown
-                end
-
                 function Settings:Colorpicker(Params)
                     Params = Params or { }
                     local RowLabel = Library.Label(SettingsProxy, {
@@ -4644,9 +4582,6 @@ local Library = {
                                     return
                                 end
                                 if Child.Items["KeybindWindow"] and Child.Items["KeybindWindow"]:IsMouseOverFrame(Input.Position) then
-                                    return
-                                end
-                                if Child.Items["OptionHolder"] and Child.Items["OptionHolder"]:IsMouseOverFrame(Input.Position) then
                                     return
                                 end
                             end
@@ -4768,11 +4703,11 @@ local Library = {
             end
 
             Items["RealButton"]:OnHover(function()
-                Items["RealButton"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]})
-                Items["Stroke"]:Tween({Color = Button.Risky and Library.Theme["Risky"] or Library.Theme["Accent"]})
+                Items["RealButton"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, HoverInInfo)
+                Items["Stroke"]:Tween({Color = Button.Risky and Library.Theme["Risky"] or Library.Theme["Accent"]}, HoverInInfo)
             end, function()
-                Items["RealButton"]:Tween({BackgroundColor3 = Library.Theme.Element})
-                Items["Stroke"]:Tween({Color = Library.Theme["Outline"]})
+                Items["RealButton"]:Tween({BackgroundColor3 = Library.Theme.Element}, HoverOutInfo)
+                Items["Stroke"]:Tween({Color = Library.Theme["Outline"]}, HoverOutInfo)
             end)
 
             local TextFadeToken = 0
@@ -5004,9 +4939,9 @@ local Library = {
             end
 
             Items["RealSlider"]:OnHover(function()
-                Items["RealSlider"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, SliderInfo)
+                Items["RealSlider"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, HoverInInfo)
             end, function()
-                Items["RealSlider"]:Tween({BackgroundColor3 = Library.Theme.Element}, SliderInfo)
+                Items["RealSlider"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, HoverOutInfo)
             end)
 
             local TargetPercent = 0
@@ -5152,6 +5087,7 @@ local Library = {
 
             local Parent = Params.Parent or Dropdown.Section.Items["Content"]
             local OptionZIndex = not Params.Parent and Library.ZIndexOrder.OptionHolder or (Library.ZIndexOrder.OptionHolder + 3)
+            local MaxDropdownHeight = (7 * 16) + (6 * 6) + 16 -- 164px (~7 รายการก่อนเริ่มเลื่อน)
 
             local Items = { } do 
                 Items["Dropdown"] = Library:Create("Frame", {
@@ -5267,7 +5203,6 @@ local Library = {
                 AddCorner(Items["OptionHolder"], CORNER.Popup)
                 AddStroke(Items["OptionHolder"], "Outline", 1)
 
-                -- แถบเลื่อนสำหรับ Dropdown (ซ่อน ScrollBar เดิมแล้วใช้ Custom Glowing Thumb แทน)
                 Items["OptionScroll"] = Library:Create("ScrollingFrame", {
                     Name = "\0",
                     Parent = Items["OptionHolder"].Instance,
@@ -5285,12 +5220,12 @@ local Library = {
                     ZIndex = OptionZIndex
                 })
 
-                -- Custom Glowing Scrollbar Thumb (เพิ่มความสว่าง + Glow 2 ชั้น + ขยับออกจากขอบขวาไม่ให้โดนตัด)
+                -- Custom Glowing Scrollbar Thumb (กันกระพริบ + กัน Glow หาย + เว้นขอบขวาไม่โดนตัด)
                 Items["ScrollTrack"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["OptionHolder"].Instance,
                     AnchorPoint = Vector2.new(1, 0),
-                    Position = UDim2.new(1, -5, 0, 8),
+                    Position = UDim2.new(1, -6, 0, 8),
                     Size = UDim2.new(0, IsMobile and 4 or 3, 1, -16),
                     BackgroundColor3 = Library.Theme["Element"],
                     BackgroundTransparency = 0.65,
@@ -5313,50 +5248,75 @@ local Library = {
                 }):AddToTheme({ BackgroundColor3 = "Accent" })
                 AddCorner(Items["ScrollThumb"], CORNER.Tiny)
 
-                -- Glow ชั้นนอก (ฟุ้งกว้าง)
                 Items["ScrollThumbGlow"] = CreateGlow(
                     Items["ScrollThumb"].Instance,
                     Library.Theme["Accent"],
                     true,
                     14,
                     OptionZIndex + 1,
-                    0.32
+                    0.32,
+                    true
                 )
                 Library:RegisterGlow(Items["ScrollThumbGlow"], function()
-                    return Items["ScrollTrack"].Instance.Visible
+                    return Dropdown.IsOpen and Items["ScrollTrack"].Instance.Visible
                 end, 0.32)
 
-                -- Glow ชั้นใน (แกนสว่างคมชัด)
                 Items["ScrollThumbCoreGlow"] = CreateGlow(
                     Items["ScrollThumb"].Instance,
                     Library.Theme["Accent"],
                     true,
                     5,
                     OptionZIndex + 2,
-                    0.18
+                    0.18,
+                    true
                 )
                 Library:RegisterGlow(Items["ScrollThumbCoreGlow"], function()
-                    return Items["ScrollTrack"].Instance.Visible
+                    return Dropdown.IsOpen and Items["ScrollTrack"].Instance.Visible
                 end, 0.18)
 
-                local function UpdateDropdownScrollbar()
-                    local Scroll = Items["OptionScroll"].Instance
-                    local CanvasH = Scroll.AbsoluteCanvasSize.Y
-                    local WindowH = Scroll.AbsoluteWindowSize.Y
-                    local Overflow = CanvasH - WindowH
-
-                    if Overflow > 2 then
-                        Items["ScrollTrack"].Instance.Visible = true
-                        local Ratio = math.clamp(WindowH / CanvasH, 0.16, 1)
-                        local Pos = math.clamp(Scroll.CanvasPosition.Y / Overflow, 0, 1)
-                        Items["ScrollThumb"].Instance.Size = UDim2.new(1, 0, Ratio, 0)
-                        Items["ScrollThumb"].Instance.Position = UDim2.new(0, 0, Pos * (1 - Ratio), 0)
-                    else
-                        Items["ScrollTrack"].Instance.Visible = false
+                local function SyncScrollGlow(ShouldShow)
+                    local ShowGlow = ShouldShow and Dropdown.IsOpen and Library.GlowEnabled
+                    if Items["ScrollThumbGlow"] and Items["ScrollThumbGlow"].Instance then
+                        Items["ScrollThumbGlow"].Instance.ImageTransparency = ShowGlow and 0.32 or 1
+                    end
+                    if Items["ScrollThumbCoreGlow"] and Items["ScrollThumbCoreGlow"].Instance then
+                        Items["ScrollThumbCoreGlow"].Instance.ImageTransparency = ShowGlow and 0.18 or 1
                     end
                 end
 
-                -- ล็อกไม่ให้ Hover ปุ่มอื่นเด้งตอนนิ้วแตะเลื่อน Dropdown
+                local function GetVisibleOptionsCount()
+                    local Count = 0
+                    for _, Opt in Dropdown.Options do
+                        if Opt.Button and Opt.Button.Instance and Opt.Button.Instance.Visible then
+                            Count += 1
+                        end
+                    end
+                    return Count
+                end
+
+                local function UpdateDropdownScrollbar()
+                    local Scroll = Items["OptionScroll"].Instance
+                    local Count = GetVisibleOptionsCount()
+                    local FullHeight = Count > 0 and ((Count * 16) + ((Count - 1) * 6) + 16) or 0
+                    local NeedsScroll = FullHeight > (MaxDropdownHeight + 2)
+
+                    if NeedsScroll and Dropdown.IsOpen then
+                        Items["ScrollTrack"].Instance.Visible = true
+                        local Ratio = math.clamp(MaxDropdownHeight / FullHeight, 0.16, 1)
+                        local Overflow = math.max(Scroll.AbsoluteCanvasSize.Y - Scroll.AbsoluteWindowSize.Y, 1)
+                        local Pos = math.clamp(Scroll.CanvasPosition.Y / Overflow, 0, 1)
+                        Items["ScrollThumb"].Instance.Size = UDim2.new(1, 0, Ratio, 0)
+                        Items["ScrollThumb"].Instance.Position = UDim2.new(0, 0, Pos * (1 - Ratio), 0)
+                        SyncScrollGlow(true)
+                    else
+                        Items["ScrollTrack"].Instance.Visible = false
+                        SyncScrollGlow(false)
+                    end
+                end
+
+                Dropdown._UpdateScrollbar = UpdateDropdownScrollbar
+                Dropdown._SyncScrollGlow = SyncScrollGlow
+
                 local ActiveScrollInput = nil
                 Items["OptionScroll"]:Connect("InputBegan", function(Input)
                     if Input.UserInputType == Enum.UserInputType.Touch or Input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -5374,7 +5334,6 @@ local Library = {
                     end
                 end)
 
-                -- กันกรณีเลื่อนด้วย scroll wheel บน PC
                 local ScrollResetToken = 0
                 Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("CanvasPosition"), function()
                     UpdateDropdownScrollbar()
@@ -5413,12 +5372,12 @@ local Library = {
             end
 
             Items["RealDropdown"]:OnHover(function()
-                Items["RealDropdown"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, DropOpenInfo)
-                Items["Stroke"]:Tween({Color = Library.Theme["Accent"]}, DropOpenInfo)
+                Items["RealDropdown"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, HoverInInfo)
+                Items["Stroke"]:Tween({Color = Library.Theme["Accent"]}, HoverInInfo)
             end, function()
-                Items["RealDropdown"]:Tween({BackgroundColor3 = Library.Theme.Element}, DropOpenInfo)
+                Items["RealDropdown"]:Tween({BackgroundColor3 = Library.Theme.Element}, HoverOutInfo)
                 if not Dropdown.IsOpen then
-                    Items["Stroke"]:Tween({Color = Library.Theme["Outline"]}, DropOpenInfo)
+                    Items["Stroke"]:Tween({Color = Library.Theme["Outline"]}, HoverOutInfo)
                 end
             end)
 
@@ -5476,7 +5435,6 @@ local Library = {
             local OptionHolder = Items["OptionHolder"].Instance
             local RealDropdown = Items["RealDropdown"].Instance
             local IsSettings = Dropdown.Section and Dropdown.Section.IsSettings
-            local MaxDropdownHeight = (7 * 16) + (6 * 6) + 16 -- 164px (~7 รายการก่อนเริ่มเลื่อน)
 
             local function GetDropdownTargetHeight()
                 local Count = 0
@@ -5526,6 +5484,8 @@ local Library = {
                         OptionHolder.Visible = true
                     end
 
+                    Dropdown._UpdateScrollbar()
+
                     ActiveDropTween = Items["OptionHolder"]:Tween({
                         Size = UDim2.new(0, TargetWidth, 0, TargetHeight),
                         Position = Library:PopupPosition(RealDropdown, OptionHolder, 6)
@@ -5533,6 +5493,9 @@ local Library = {
 
                     Library.OpenFrames[Dropdown] = Dropdown
                 else
+                    Items["ScrollTrack"].Instance.Visible = false
+                    Dropdown._SyncScrollGlow(false)
+
                     ActiveDropTween = Items["OptionHolder"]:Tween({
                         Size = UDim2.new(0, TargetWidth, 0, 0),
                         Position = Library:PopupPosition(RealDropdown, OptionHolder, 2)
@@ -5562,11 +5525,19 @@ local Library = {
                     AutoButtonColor = false,
                     Active = true,
                     Size = UDim2.new(1, -4, 0, 16),
+                    BackgroundColor3 = Library.Theme["Accent"],
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     ZIndex = OptionZIndex
-                }):AddToTheme({TextColor3 = 'Inactive Text'})
-                AddCorner(OptionButton, CORNER.Tiny)
+                }):AddToTheme({TextColor3 = 'Inactive Text', BackgroundColor3 = 'Accent'})
+                AddCorner(OptionButton, CORNER.Element)
+
+                local OptPadding = Library:Create("UIPadding", {
+                    Name = "\0",
+                    Parent = OptionButton.Instance,
+                    PaddingLeft = UDim.new(0, 4),
+                    PaddingRight = UDim.new(0, 4)
+                })
 
                 local OptionData = {
                     Button = OptionButton,
@@ -5575,20 +5546,34 @@ local Library = {
                 }
 
                 OptionButton:OnHover(function()
-                    if OptionData.IsSelected then return end 
-                    OptionButton:Tween({TextColor3 = Library.Theme.Text})
+                    if OptionData.IsSelected then
+                        OptionButton:Tween({BackgroundTransparency = 0.86}, HoverInInfo)
+                        return
+                    end
+                    OptionButton:Tween({
+                        TextColor3 = Library.Theme.Text,
+                        BackgroundTransparency = 0.92
+                    }, HoverInInfo)
+                    OptPadding:Tween({PaddingLeft = UDim.new(0, 8)}, HoverInInfo)
                 end, function()
-                    if OptionData.IsSelected then return end 
-                    OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]})
+                    if OptionData.IsSelected then
+                        OptionButton:Tween({BackgroundTransparency = 0.93}, HoverOutInfo)
+                        return
+                    end
+                    OptionButton:Tween({
+                        TextColor3 = Library.Theme["Inactive Text"],
+                        BackgroundTransparency = 1
+                    }, HoverOutInfo)
+                    OptPadding:Tween({PaddingLeft = UDim.new(0, 4)}, HoverOutInfo)
                 end)
                 
                 function OptionData:ToggleState(State)
                     if State == "Active" then
-                        OptionButton:ChangeItemTheme({TextColor3 = "Accent"})
-                        OptionButton:Tween({TextColor3 = Library.Theme.Accent})
+                        OptionButton:ChangeItemTheme({TextColor3 = "Accent", BackgroundColor3 = "Accent"})
+                        OptionButton:Tween({TextColor3 = Library.Theme.Accent, BackgroundTransparency = 0.93}, HoverInInfo)
                     else
-                        OptionButton:ChangeItemTheme({TextColor3 = "Inactive Text"})
-                        OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]})
+                        OptionButton:ChangeItemTheme({TextColor3 = "Inactive Text", BackgroundColor3 = "Accent"})
+                        OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"], BackgroundTransparency = 1}, HoverOutInfo)
                     end
                 end
 
@@ -5709,6 +5694,8 @@ local Library = {
                         Items["Value"].Instance.Text = "none"
                     end
                 end
+
+                Dropdown._UpdateScrollbar()
             end
 
             function Dropdown:SetText(Text)
@@ -5958,19 +5945,19 @@ local Library = {
 
                 OptionButton:OnHover(function()
                     if OptionData.IsSelected then return end 
-                    OptionButton:Tween({TextColor3 = Library.Theme.Text})
+                    OptionButton:Tween({TextColor3 = Library.Theme.Text}, HoverInInfo)
                 end, function()
                     if OptionData.IsSelected then return end 
-                    OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]})
+                    OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]}, HoverOutInfo)
                 end)
                 
                 function OptionData:ToggleState(State)
                     if State == "Active" then
                         OptionButton:ChangeItemTheme({TextColor3 = "Accent"})
-                        OptionButton:Tween({TextColor3 = Library.Theme.Accent})
+                        OptionButton:Tween({TextColor3 = Library.Theme.Accent}, HoverInInfo)
                     else
                         OptionButton:ChangeItemTheme({TextColor3 = "Inactive Text"})
-                        OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]})
+                        OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"]}, HoverOutInfo)
                     end
                 end
 
@@ -6327,11 +6314,11 @@ local Library = {
             end
 
             Items["Background"]:OnHover(function()
-                Items["Background"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]})
-                Items["Stroke"]:Tween({Color = Library.Theme["Accent"]})
+                Items["Background"]:Tween({BackgroundColor3 = Library.Theme["Hovered Element"]}, HoverInInfo)
+                Items["Stroke"]:Tween({Color = Library.Theme["Accent"]}, HoverInInfo)
             end, function()
-                Items["Background"]:Tween({BackgroundColor3 = Library.Theme.Element})
-                Items["Stroke"]:Tween({Color = Library.Theme["Outline"]})
+                Items["Background"]:Tween({BackgroundColor3 = Library.Theme.Element}, HoverOutInfo)
+                Items["Stroke"]:Tween({Color = Library.Theme["Outline"]}, HoverOutInfo)
             end)
 
             function Textbox:SetVisibility(Bool)
@@ -6502,6 +6489,24 @@ local Library = {
                     })
 
                     MenuSection:Toggle({
+                        Name = "Title Animation",
+                        Flag = "MenuTitleAnimation",
+                        Default = true,
+                        Callback = function(Value)
+                            Library:SetTitleAnimation(Value)
+                        end
+                    })
+
+                    MenuSection:Toggle({
+                        Name = "Rainbow Pastel Text",
+                        Flag = "MenuTitleRainbowPastel",
+                        Default = false,
+                        Callback = function(Value)
+                            Library:SetTitleRainbowPastel(Value)
+                        end
+                    })
+
+                    MenuSection:Toggle({
                         Name = "Background Dark",
                         Flag = "MenuDarkBackdrop",
                         Default = true,
@@ -6580,30 +6585,6 @@ local Library = {
                         Suffix = "px",
                         Callback = function(Value)
                             Library:SetRightImageSize(Value)
-                        end
-                    })
-
-                    local TitleAnimToggle = MenuSection:Toggle({
-                        Name = "Title Animation",
-                        Flag = "MenuTitleAnimation",
-                        Default = Library.TitleAnimationEnabled,
-                        Callback = function(Value)
-                            Library.TitleAnimationEnabled = Value
-                        end
-                    })
-
-                    local TitleAnimSettings = TitleAnimToggle:Settings({
-                        Name = "Title Animation Settings",
-                        Width = 220
-                    })
-
-                    TitleAnimSettings:Dropdown({
-                        Name = "Select Animation",
-                        Flag = "MenuTitleAnimationMode",
-                        Items = { "Default", "Type Delete" },
-                        Default = Library.TitleAnimationMode,
-                        Callback = function(Value)
-                            Library.TitleAnimationMode = Value
                         end
                     })
 
