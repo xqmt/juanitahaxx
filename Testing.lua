@@ -1727,15 +1727,15 @@ local Library = {
             local CheckerAsset = "rbxassetid://18274452449"
 
             local function GetAmbientGlowTrans()
-                return math.clamp(GLOW_TRANSPARENCY + ((1 - GLOW_TRANSPARENCY) * (Colorpicker.Alpha or 0)), 0, 1)
+                return math.clamp(0.68 + ((1 - 0.68) * (Colorpicker.Alpha or 0)), 0, 1)
             end
 
             local function GetCoreGlowTrans()
-                return math.clamp(0.32 + ((1 - 0.32) * (Colorpicker.Alpha or 0)), 0, 1)
+                return math.clamp(0.56 + ((1 - 0.56) * (Colorpicker.Alpha or 0)), 0, 1)
             end
 
             local Items = { } do 
-                -- ปุ่ม Colorpicker แบบไร้ขอบ (ไม่มี UIStroke / ไม่มีขอบสีขาว)
+                -- ปุ่ม Colorpicker แบบไร้ขอบ + พื้นหลังโปร่งใสกันขอบสีเทาแลบตอนปรับสีดำ
                 Items["ColorpickerButton"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
@@ -1749,6 +1749,7 @@ local Library = {
                     BorderSizePixel = 0,
                     ClipsDescendants = false,
                     ZIndex = 3,
+                    BackgroundTransparency = 1,
                     BackgroundColor3 = Color3.fromRGB(22, 22, 26)
                 })
                 AddCorner(Items["ColorpickerButton"], CORNER.ColorSwatch)
@@ -1762,6 +1763,7 @@ local Library = {
                     Image = CheckerAsset,
                     ScaleType = Enum.ScaleType.Tile,
                     TileSize = UDim2.new(0, 6, 0, 6),
+                    Visible = false,
                     ZIndex = 4
                 })
                 AddCorner(Items["ButtonChecker"], CORNER.ColorSwatch)
@@ -1787,13 +1789,13 @@ local Library = {
                     }
                 })
 
-                -- Glow ชั้นนอก (Soft Halo กว้าง)
-                Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 18, 1, GLOW_TRANSPARENCY)
-                Library:RegisterGlow(Items["Glow"], nil, GLOW_TRANSPARENCY, GetAmbientGlowTrans)
+                -- Glow ชั้นนอก (ลดความสว่างลงนิดหนึ่ง)
+                Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 14, 1, 0.68)
+                Library:RegisterGlow(Items["Glow"], nil, 0.68, GetAmbientGlowTrans)
 
-                -- Glow ชั้นใน (Tight Neon Core ขอบเรืองแสงเนียนแทน UIStroke)
-                Items["InnerGlow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 6, 2, 0.32)
-                Library:RegisterGlow(Items["InnerGlow"], nil, 0.32, GetCoreGlowTrans)
+                -- Glow ชั้นใน (ลดความเข้มและระยะ spread ลง)
+                Items["InnerGlow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 4, 2, 0.56)
+                Library:RegisterGlow(Items["InnerGlow"], nil, 0.56, GetCoreGlowTrans)
 
                 Items["ColorpickerWindow"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -1828,7 +1830,6 @@ local Library = {
                     BackgroundColor3 = Color3.fromRGB(35, 35, 35)
                 })
                 AddCorner(Items["CurrentColor"], CORNER.ColorSwatch)
-                AddStroke(Items["CurrentColor"], "Outline", 1)
 
                 Items["CurrentChecker"] = Library:Create("ImageLabel", {
                     Name = "\0",
@@ -1839,6 +1840,7 @@ local Library = {
                     Image = CheckerAsset,
                     ScaleType = Enum.ScaleType.Tile,
                     TileSize = UDim2.new(0, 6, 0, 6),
+                    Visible = false,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
                 AddCorner(Items["CurrentChecker"], CORNER.ColorSwatch)
@@ -1881,7 +1883,6 @@ local Library = {
                     BackgroundColor3 = Color3.fromRGB(35, 35, 35)
                 })
                 AddCorner(Items["Alpha"], CORNER.ColorSwatch)
-                AddStroke(Items["Alpha"], "Outline", 1)
 
                 Items["AlphaChecker"] = Library:Create("ImageLabel", {
                     Name = "\0",
@@ -1944,7 +1945,6 @@ local Library = {
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
                 AddCorner(Items["Hue"], CORNER.ColorSwatch)
-                AddStroke(Items["Hue"], "Outline", 1)
                 
                 Library:Create("UIGradient", {
                     Name = "\0",
@@ -1988,7 +1988,6 @@ local Library = {
                     BackgroundColor3 = Color3.fromRGB(255, 57, 83)
                 })
                 AddCorner(Items["Palette"], CORNER.ColorSwatch)
-                AddStroke(Items["Palette"], "Outline", 1)
                 
                 Items["Saturation"] = Library:Create("Frame", {
                     Name = "\0",
@@ -2057,6 +2056,9 @@ local Library = {
                 Colorpicker.Alpha = Alpha
                 Colorpicker.Color = Color3.fromHSV(Hue, Saturation, Value)
                 Colorpicker.HexValue = Colorpicker.Color:ToHex()
+
+                Items["ButtonChecker"].Instance.Visible = Alpha > 0.01
+                Items["CurrentChecker"].Instance.Visible = Alpha > 0.01
 
                 Items["ColorpickerFill"]:Tween({
                     BackgroundColor3 = Colorpicker.Color,
@@ -5177,7 +5179,7 @@ local Library = {
                 AddCorner(Items["OptionHolder"], CORNER.Popup)
                 AddStroke(Items["OptionHolder"], "Outline", 1)
 
-                -- แถบเลื่อนสำหรับ Dropdown ที่มีตัวเลือกเยอะ
+                -- แถบเลื่อนสำหรับ Dropdown (ซ่อน ScrollBar เดิมแล้วใช้ Custom Glowing Thumb แทน)
                 Items["OptionScroll"] = Library:Create("ScrollingFrame", {
                     Name = "\0",
                     Parent = Items["OptionHolder"].Instance,
@@ -5188,11 +5190,71 @@ local Library = {
                     Active = true,
                     CanvasSize = UDim2.new(0, 0, 0, 0),
                     AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                    ScrollBarThickness = 2,
-                    ScrollBarImageTransparency = 0.25,
-                    ScrollBarImageColor3 = Library.Theme["Accent"],
+                    ScrollingDirection = Enum.ScrollingDirection.Y,
+                    ElasticBehavior = Enum.ElasticBehavior.WhenScrollable,
+                    ScrollBarThickness = 0,
+                    ScrollBarImageTransparency = 1,
                     ZIndex = OptionZIndex
-                }):AddToTheme({ScrollBarImageColor3 = 'Accent'})
+                })
+
+                -- Custom Glowing Scrollbar Thumb
+                Items["ScrollTrack"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["OptionHolder"].Instance,
+                    AnchorPoint = Vector2.new(1, 0),
+                    Position = UDim2.new(1, -3, 0, 6),
+                    Size = UDim2.new(0, IsMobile and 4 or 3, 1, -12),
+                    BackgroundColor3 = Library.Theme["Element"],
+                    BackgroundTransparency = 0.65,
+                    BorderSizePixel = 0,
+                    Visible = false,
+                    ZIndex = OptionZIndex + 1
+                }):AddToTheme({ BackgroundColor3 = "Element" })
+                AddCorner(Items["ScrollTrack"], CORNER.Tiny)
+
+                Items["ScrollThumb"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["ScrollTrack"].Instance,
+                    Position = UDim2.new(0, 0, 0, 0),
+                    Size = UDim2.new(1, 0, 0.4, 0),
+                    BackgroundColor3 = Library.Theme["Accent"],
+                    BorderSizePixel = 0,
+                    ZIndex = OptionZIndex + 2
+                }):AddToTheme({ BackgroundColor3 = "Accent" })
+                AddCorner(Items["ScrollThumb"], CORNER.Tiny)
+
+                Items["ScrollThumbGlow"] = CreateGlow(
+                    Items["ScrollThumb"].Instance,
+                    Library.Theme["Accent"],
+                    true,
+                    10,
+                    OptionZIndex + 1,
+                    GLOW_TRANSPARENCY
+                )
+                Library:RegisterGlow(Items["ScrollThumbGlow"], function()
+                    return Items["ScrollTrack"].Instance.Visible
+                end, GLOW_TRANSPARENCY)
+
+                local function UpdateDropdownScrollbar()
+                    local Scroll = Items["OptionScroll"].Instance
+                    local CanvasH = Scroll.AbsoluteCanvasSize.Y
+                    local WindowH = Scroll.AbsoluteWindowSize.Y
+                    local Overflow = CanvasH - WindowH
+
+                    if Overflow > 2 then
+                        Items["ScrollTrack"].Instance.Visible = true
+                        local Ratio = math.clamp(WindowH / CanvasH, 0.16, 1)
+                        local Pos = math.clamp(Scroll.CanvasPosition.Y / Overflow, 0, 1)
+                        Items["ScrollThumb"].Instance.Size = UDim2.new(1, 0, Ratio, 0)
+                        Items["ScrollThumb"].Instance.Position = UDim2.new(0, 0, Pos * (1 - Ratio), 0)
+                    else
+                        Items["ScrollTrack"].Instance.Visible = false
+                    end
+                end
+
+                Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("CanvasPosition"), UpdateDropdownScrollbar)
+                Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("AbsoluteCanvasSize"), UpdateDropdownScrollbar)
+                Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("AbsoluteWindowSize"), UpdateDropdownScrollbar)
                 
                 Library:Create("UIPadding", {
                     Name = "\0",
@@ -5438,10 +5500,28 @@ local Library = {
                     Library:SafeCall(Dropdown.Callback, Dropdown.Value)
                 end
 
-                OptionData.Button:Connect("MouseButton1Down", function()
-                    if Library.IsSliding then return end
-                    OptionData:Set()
-                end)
+                if IsMobile then
+                    local TouchStartPos = nil
+                    OptionData.Button:Connect("InputBegan", function(Input)
+                        if Input.UserInputType == Enum.UserInputType.Touch or Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                            TouchStartPos = Input.Position
+                        end
+                    end)
+                    OptionData.Button:Connect("InputEnded", function(Input)
+                        if TouchStartPos and (Input.UserInputType == Enum.UserInputType.Touch or Input.UserInputType == Enum.UserInputType.MouseButton1) then
+                            local Moved = (Input.Position - TouchStartPos).Magnitude
+                            TouchStartPos = nil
+                            if Moved < 10 and not Library.IsSliding then
+                                OptionData:Set()
+                            end
+                        end
+                    end)
+                else
+                    OptionData.Button:Connect("MouseButton1Down", function()
+                        if Library.IsSliding then return end
+                        OptionData:Set()
+                    end)
+                end
 
                 Dropdown.Options[OptionData.Name] = OptionData
                 return OptionData
@@ -6261,7 +6341,7 @@ local Library = {
                 end
                 
                 local MenuSection = SettingsPage:Section({Name = "Menu", Side = 2}) do
-                    MenuSection:Button({Name = "Exit", Callback = function()
+                    MenuSection:Button({Name = "Exit", Risky = true, Callback = function()
                         Library:Exit()
                     end})
 
