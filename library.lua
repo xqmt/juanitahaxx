@@ -248,7 +248,8 @@ local Library = {
         end
     end
 
-    local function CreateGlow(Parent, ImageColor, IsThemeAccent)
+    local function CreateGlow(Parent, ImageColor, IsThemeAccent, Spread, ZIndex)
+        local Pad = Spread or 20
         local Glow = Library:Create("ImageLabel", {
             Parent = Parent,
             Name = "",
@@ -259,9 +260,9 @@ local Library = {
             BackgroundColor3 = Color3.fromRGB(255, 255, 255),
             Image = "http://www.roblox.com/asset/?id=18245826428",
             BackgroundTransparency = 1,
-            Position = UDim2.new(0, -20, 0, -20),
-            Size = UDim2.new(1, 40, 1, 40),
-            ZIndex = 2,
+            Position = UDim2.new(0, -Pad, 0, -Pad),
+            Size = UDim2.new(1, Pad * 2, 1, Pad * 2),
+            ZIndex = ZIndex or 1,
             BorderSizePixel = 0,
             SliceCenter = Rect.new(Vector2.new(21, 21), Vector2.new(79, 79))
         })
@@ -3754,10 +3755,11 @@ local Library = {
                     Position = UDim2.new(0, 0, 0.5, 0),
                     Size = UDim2.new(0, 11, 0, 11),
                     BorderSizePixel = 0,
+                    ZIndex = 2,
                     BackgroundColor3 = Library.Theme["Border"]
                 }):AddToTheme({BackgroundColor3 = 'Border'})
 
-                Items["Glow"] = CreateGlow(Items["Outline"].Instance, Library.Theme["Accent"], true)
+                Items["Glow"] = CreateGlow(Items["Outline"].Instance, Library.Theme["Accent"], true, 12, 1)
                 Library:RegisterGlow(Items["Glow"], function()
                     return Toggle.Value
                 end)
@@ -3768,6 +3770,7 @@ local Library = {
                     Position = UDim2.new(0, 1, 0, 1),
                     Size = UDim2.new(1, -2, 1, -2),
                     BorderSizePixel = 0,
+                    ZIndex = 3,
                     BackgroundColor3 = Library.Theme["Outline"]
                 }):AddToTheme({BackgroundColor3 = 'Outline'})
                 
@@ -3777,6 +3780,7 @@ local Library = {
                     Position = UDim2.new(0, 1, 0, 1),
                     Size = UDim2.new(1, -2, 1, -2),
                     BorderSizePixel = 0,
+                    ZIndex = 4,
                     BackgroundColor3 = Library.Theme["Element 2"]
                 }):AddToTheme({BackgroundColor3 = 'Element 2'})
                 
@@ -3795,6 +3799,7 @@ local Library = {
                     Parent = Items["Indicator"].Instance,
                     Size = UDim2.new(1, 0, 1, 0),
                     BorderSizePixel = 0,
+                    ZIndex = 5,
                     BackgroundTransparency = 1,
                     BackgroundColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Accent"]
                 }):AddToTheme({BackgroundColor3 = Toggle.Risky and 'Risky' or 'Accent'})
@@ -4006,7 +4011,7 @@ local Library = {
                 return NewKeybind
             end
 
-            -- ปุ่ม Settings สำหรับ Toggle เท่านั้น (Asset ID: 18569843302)
+            -- ปุ่ม Settings สำหรับ Toggle เท่านั้น
             function Toggle:Settings(Data)
                 Data = Data or { }
 
@@ -4024,18 +4029,19 @@ local Library = {
 
                 local SettingsZIndex = Library.ZIndexOrder.SettingsWindow
                 local SItems = { } do
-                    SItems["Button"] = Library:Create("ImageButton", {
+                    SItems["Button"] = Library:Create("TextButton", {
                         Name = "\0",
                         Parent = Items["SubElements"].Instance,
                         BackgroundTransparency = 1,
                         BorderSizePixel = 0,
                         AutoButtonColor = false,
-                        Image = "rbxassetid://18569843302",
-                        ImageColor3 = Library.Theme["Inactive Text"],
-                        ScaleType = Enum.ScaleType.Fit,
+                        FontFace = Library.Font,
+                        TextSize = 12,
+                        Text = "⚙",
+                        TextColor3 = Library.Theme["Inactive Text"],
                         Size = UDim2.new(0, 12, 0, 12),
                         LayoutOrder = 99
-                    }):AddToTheme({ ImageColor3 = "Inactive Text" })
+                    }):AddToTheme({ TextColor3 = "Inactive Text" })
 
                     SItems["Window"] = Library:Create("TextButton", {
                         Name = "\0",
@@ -4180,16 +4186,16 @@ local Library = {
                 end
 
                 local function UpdateSettingsIcon(ThemeKey)
-                    SItems["Button"]:ChangeItemTheme({ ImageColor3 = ThemeKey })
-                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme[ThemeKey] }, FadeInfo)
+                    SItems["Button"]:ChangeItemTheme({ TextColor3 = ThemeKey })
+                    SItems["Button"]:Tween({ TextColor3 = Library.Theme[ThemeKey] }, FadeInfo)
                 end
 
                 SItems["Button"]:OnHover(function()
                     if Settings.IsOpen then return end
-                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Text"] }, FadeInfo)
+                    SItems["Button"]:Tween({ TextColor3 = Library.Theme["Text"] }, FadeInfo)
                 end, function()
                     if Settings.IsOpen then return end
-                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Inactive Text"] }, FadeInfo)
+                    SItems["Button"]:Tween({ TextColor3 = Library.Theme["Inactive Text"] }, FadeInfo)
                 end)
 
                 function Settings:SetOpen(Bool)
@@ -4648,10 +4654,11 @@ local Library = {
                     Parent = Items["AccentHolder"].Instance,
                     Size = UDim2.new(0.5, 0, 1, 0),
                     BorderSizePixel = 0,
+                    ZIndex = 2,
                     BackgroundColor3 = Library.Theme["Accent"]
                 }):AddToTheme({BackgroundColor3 = 'Accent'})
 
-                Items["Glow"] = CreateGlow(Items["Accent"].Instance, Library.Theme["Accent"], true)
+                Items["Glow"] = CreateGlow(Items["Accent"].Instance, Library.Theme["Accent"], true, 12, 1)
                 Library:RegisterGlow(Items["Glow"])
                 
                 Library:Create("UIGradient", {
