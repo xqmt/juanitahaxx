@@ -375,7 +375,7 @@ local Library = {
         return Glow
     end
 
-    -- Smooth Fade Controller (จำค่าความโปร่งใสเดิม ป้องกันเด้ง/กะพริบ + ซิงก์ Glow)
+    -- Smooth Fade Controller (จำค่าความโปร่งใสเดิม ป้องกันเด้ง/กะพริบ + ซิงก์ Glow ตามสถานะ IsActive)
     local function CreateFadeController(Root)
         local Controller = {
             Saved = nil,
@@ -420,7 +420,8 @@ local Library = {
                 for _, Prop in Props do
                     if GlowData and Prop == "ImageTransparency" then
                         local TargetTrans = (type(GlowData) == "table" and GlowData.Transparency) or GLOW_TRANSPARENCY
-                        if Library.GlowEnabled and Obj[Prop] < 1 then
+                        local IsActive = (type(GlowData) ~= "table" or not GlowData.IsActive or GlowData.IsActive())
+                        if Library.GlowEnabled and IsActive and Obj[Prop] < 1 then
                             ObjData[Prop] = TargetTrans
                             HasAny = true
                         end
@@ -445,7 +446,8 @@ local Library = {
             for Obj in Controller.Saved do
                 local GlowData = Library.GlowInstances[Obj]
                 if GlowData then
-                    if Bool then
+                    local IsActive = (type(GlowData) ~= "table" or not GlowData.IsActive or GlowData.IsActive())
+                    if Bool and IsActive then
                         local TargetTrans = (type(GlowData) == "table" and GlowData.Transparency) or GLOW_TRANSPARENCY
                         Controller.Saved[Obj] = { ImageTransparency = TargetTrans }
                     else
@@ -476,7 +478,8 @@ local Library = {
                 for Obj, GlowData in Library.GlowInstances do
                     if Obj and Obj.Parent and Obj:IsDescendantOf(Root) then
                         Obj.ImageTransparency = 1
-                        if Library.GlowEnabled then
+                        local IsActive = (type(GlowData) ~= "table" or not GlowData.IsActive or GlowData.IsActive())
+                        if Library.GlowEnabled and IsActive then
                             local TargetTrans = (type(GlowData) == "table" and GlowData.Transparency) or GLOW_TRANSPARENCY
                             Controller.Saved[Obj] = { ImageTransparency = TargetTrans }
                         else
@@ -947,7 +950,10 @@ local Library = {
         }
         table.insert(Library.GlowElements, Entry)
         if GlowObj and GlowObj.Instance then
-            Library.GlowInstances[GlowObj.Instance] = { Transparency = TargetTrans }
+            Library.GlowInstances[GlowObj.Instance] = {
+                Transparency = TargetTrans,
+                IsActive = IsActiveFn
+            }
         end
         return Entry
     end
@@ -1593,31 +1599,40 @@ local Library = {
                     Text = "",
                     AutoButtonColor = false,
                     Active = true,
-                    Size = UDim2.new(0, 23, 0, 10),
+                    Size = UDim2.new(0, 22, 0, 10),
                     BorderSizePixel = 0,
                     ClipsDescendants = false,
                     ZIndex = 3,
-                    BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+                    BackgroundTransparency = 1
                 })
-                AddCorner(Items["ColorpickerButton"], CORNER.ColorSwatch)
-                AddStroke(Items["ColorpickerButton"], "Outline", 1, 0.25)
+
+                Items["SwatchWrap"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["ColorpickerButton"].Instance,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    BorderSizePixel = 0,
+                    ClipsDescendants = true,
+                    ZIndex = 3,
+                    BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+                })
+                AddCorner(Items["SwatchWrap"], CORNER.ColorSwatch)
+                AddStroke(Items["SwatchWrap"], "Outline", 1, 0.55)
 
                 Items["ButtonChecker"] = Library:Create("ImageLabel", {
                     Name = "\0",
-                    Parent = Items["ColorpickerButton"].Instance,
+                    Parent = Items["SwatchWrap"].Instance,
                     Size = UDim2.new(1, 0, 1, 0),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     Image = CheckerAsset,
                     ScaleType = Enum.ScaleType.Tile,
-                    TileSize = UDim2.new(0, 6, 0, 6),
+                    TileSize = UDim2.new(0, 5, 0, 5),
                     ZIndex = 4
                 })
-                AddCorner(Items["ButtonChecker"], CORNER.ColorSwatch)
 
                 Items["ColorpickerFill"] = Library:Create("Frame", {
                     Name = "\0",
-                    Parent = Items["ColorpickerButton"].Instance,
+                    Parent = Items["SwatchWrap"].Instance,
                     Size = UDim2.new(1, 0, 1, 0),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Color3.fromRGB(255, 57, 83),
@@ -1632,12 +1647,12 @@ local Library = {
                     Rotation = 90,
                     Color = ColorSequence.new{
                         ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                        ColorSequenceKeypoint.new(1, Color3.fromRGB(185, 185, 185))
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 190, 200))
                     }
                 })
 
-                Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 16, 2, GLOW_TRANSPARENCY)
-                Library:RegisterGlow(Items["Glow"], nil, GLOW_TRANSPARENCY)
+                Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 10, 2, 0.72)
+                Library:RegisterGlow(Items["Glow"], nil, 0.72)
 
                 Items["ColorpickerWindow"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -1650,13 +1665,13 @@ local Library = {
                     Text = "",
                     AutoButtonColor = false,
                     Position = UDim2.new(0, 1049, 0, 216),
-                    Size = UDim2.new(0, 240, 0, 190),
+                    Size = UDim2.new(0, 232, 0, 184),
                     BorderSizePixel = 0,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
                     BackgroundColor3 = Library.Theme["Background"]
                 }):AddToTheme({BackgroundColor3 = 'Background'})
                 AddCorner(Items["ColorpickerWindow"], CORNER.Popup)
-                AddStroke(Items["ColorpickerWindow"], "Outline", 1)
+                AddStroke(Items["ColorpickerWindow"], "Outline", 1, 0.35)
 
                 Items["WindowShadow"] = CreateShadow(Items["ColorpickerWindow"].Instance, CORNER.Popup, Library.ZIndexOrder.ColorpickerWindow - 1)
                 
@@ -1669,10 +1684,10 @@ local Library = {
                     BorderSizePixel = 0,
                     ClipsDescendants = true,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
-                    BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+                    BackgroundColor3 = Color3.fromRGB(28, 28, 34)
                 })
                 AddCorner(Items["CurrentColor"], CORNER.ColorSwatch)
-                AddStroke(Items["CurrentColor"], "Outline", 1)
+                AddStroke(Items["CurrentColor"], "Outline", 1, 0.6)
 
                 Items["CurrentChecker"] = Library:Create("ImageLabel", {
                     Name = "\0",
@@ -1682,10 +1697,9 @@ local Library = {
                     BorderSizePixel = 0,
                     Image = CheckerAsset,
                     ScaleType = Enum.ScaleType.Tile,
-                    TileSize = UDim2.new(0, 6, 0, 6),
+                    TileSize = UDim2.new(0, 5, 0, 5),
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
-                AddCorner(Items["CurrentChecker"], CORNER.ColorSwatch)
 
                 Items["CurrentColorFill"] = Library:Create("Frame", {
                     Name = "\0",
@@ -1704,7 +1718,7 @@ local Library = {
                     Rotation = 90,
                     Color = ColorSequence.new{
                         ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                        ColorSequenceKeypoint.new(1, Color3.fromRGB(175, 175, 175))
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(185, 185, 195))
                     }
                 })
                 
@@ -1719,13 +1733,14 @@ local Library = {
                     Active = true,
                     AnchorPoint = Vector2.new(1, 0),
                     Position = UDim2.new(1, -10, 0, 10),
-                    Size = UDim2.new(0, 15, 1, -40),
+                    Size = UDim2.new(0, 12, 1, -38),
                     BorderSizePixel = 0,
+                    ClipsDescendants = true,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
-                    BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+                    BackgroundColor3 = Color3.fromRGB(28, 28, 34)
                 })
                 AddCorner(Items["Alpha"], CORNER.ColorSwatch)
-                AddStroke(Items["Alpha"], "Outline", 1)
+                AddStroke(Items["Alpha"], "Outline", 1, 0.6)
 
                 Items["AlphaChecker"] = Library:Create("ImageLabel", {
                     Name = "\0",
@@ -1735,10 +1750,9 @@ local Library = {
                     BorderSizePixel = 0,
                     Image = CheckerAsset,
                     ScaleType = Enum.ScaleType.Tile,
-                    TileSize = UDim2.new(0, 6, 0, 6),
+                    TileSize = UDim2.new(0, 5, 0, 5),
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
-                AddCorner(Items["AlphaChecker"], CORNER.ColorSwatch)
                 
                 Items["Fill"] = Library:Create("Frame", {
                     Name = "\0",
@@ -1769,7 +1783,6 @@ local Library = {
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow + 2
                 })
                 AddCorner(Items["AlphaDragger"], CORNER.Tiny)
-                AddStroke(Items["AlphaDragger"], "Border", 1)
                 
                 Items["Hue"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -1782,13 +1795,14 @@ local Library = {
                     AutoButtonColor = false,
                     Active = true,
                     AnchorPoint = Vector2.new(1, 0),
-                    Position = UDim2.new(1, -35, 0, 10),
-                    Size = UDim2.new(0, 15, 1, -40),
+                    Position = UDim2.new(1, -30, 0, 10),
+                    Size = UDim2.new(0, 12, 1, -38),
                     BorderSizePixel = 0,
+                    ClipsDescendants = true,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
                 AddCorner(Items["Hue"], CORNER.ColorSwatch)
-                AddStroke(Items["Hue"], "Outline", 1)
+                AddStroke(Items["Hue"], "Outline", 1, 0.6)
                 
                 Library:Create("UIGradient", {
                     Name = "\0",
@@ -1814,7 +1828,6 @@ local Library = {
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow + 1
                 })
                 AddCorner(Items["HueDragger"], CORNER.Tiny)
-                AddStroke(Items["HueDragger"], "Border", 1)
                 
                 Items["Palette"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -1826,13 +1839,14 @@ local Library = {
                     AutoButtonColor = false,
                     Active = true,
                     Position = UDim2.new(0, 10, 0, 10),
-                    Size = UDim2.new(1, -70, 1, -40),
+                    Size = UDim2.new(1, -60, 1, -38),
                     BorderSizePixel = 0,
+                    ClipsDescendants = true,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
                     BackgroundColor3 = Color3.fromRGB(255, 57, 83)
                 })
                 AddCorner(Items["Palette"], CORNER.ColorSwatch)
-                AddStroke(Items["Palette"], "Outline", 1)
+                AddStroke(Items["Palette"], "Outline", 1, 0.6)
                 
                 Items["Saturation"] = Library:Create("Frame", {
                     Name = "\0",
@@ -1876,14 +1890,17 @@ local Library = {
                 Items["PaletteDragger"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Palette"].Instance,
-                    Size = UDim2.new(0, 3, 0, 3),
+                    Size = UDim2.new(0, 6, 0, 6),
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     BorderSizePixel = 0,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow + 2
                 })
-                AddCorner(Items["PaletteDragger"], CORNER.Tiny)
-                AddStroke(Items["PaletteDragger"], "Border", 1)
+                Library:Create("UICorner", {
+                    Parent = Items["PaletteDragger"].Instance,
+                    CornerRadius = UDim.new(1, 0)
+                })
+                AddStroke(Items["PaletteDragger"], "Border", 1, 0.4)
 
                 Colorpicker.Items = Items
             end
@@ -1908,7 +1925,7 @@ local Library = {
                 })
                 Items["Glow"]:Tween({
                     ImageColor3 = Colorpicker.Color,
-                    ImageTransparency = Library.GlowEnabled and math.clamp(GLOW_TRANSPARENCY + ((1 - GLOW_TRANSPARENCY) * Alpha), 0, 1) or 1
+                    ImageTransparency = Library.GlowEnabled and math.clamp(0.72 + (0.28 * Alpha), 0, 1) or 1
                 })
                 Items["Palette"]:Tween({BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)})
 
@@ -3819,6 +3836,7 @@ local Library = {
                     1,
                     GLOW_TRANSPARENCY
                 )
+                Items["Glow"].Instance.ImageTransparency = 1
                 Items["Glow"]:AddToTheme({ ImageColor3 = Toggle.Risky and "Risky" or "Accent" })
                 Library:RegisterGlow(Items["Glow"], function()
                     return Toggle.Value
