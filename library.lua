@@ -4029,19 +4029,18 @@ local Library = {
 
                 local SettingsZIndex = Library.ZIndexOrder.SettingsWindow
                 local SItems = { } do
-                    SItems["Button"] = Library:Create("TextButton", {
+                    SItems["Button"] = Library:Create("ImageButton", {
                         Name = "\0",
                         Parent = Items["SubElements"].Instance,
                         BackgroundTransparency = 1,
                         BorderSizePixel = 0,
                         AutoButtonColor = false,
-                        FontFace = Library.Font,
-                        TextSize = 12,
-                        Text = "⚙",
-                        TextColor3 = Library.Theme["Inactive Text"],
+                        Image = "rbxthumb://type=Asset&id=73566939569493&w=420&h=420",
+                        ImageColor3 = Library.Theme["Inactive Text"],
+                        ScaleType = Enum.ScaleType.Fit,
                         Size = UDim2.new(0, 12, 0, 12),
                         LayoutOrder = 99
-                    }):AddToTheme({ TextColor3 = "Inactive Text" })
+                    }):AddToTheme({ ImageColor3 = "Inactive Text" })
 
                     SItems["Window"] = Library:Create("TextButton", {
                         Name = "\0",
@@ -4186,16 +4185,16 @@ local Library = {
                 end
 
                 local function UpdateSettingsIcon(ThemeKey)
-                    SItems["Button"]:ChangeItemTheme({ TextColor3 = ThemeKey })
-                    SItems["Button"]:Tween({ TextColor3 = Library.Theme[ThemeKey] }, FadeInfo)
+                    SItems["Button"]:ChangeItemTheme({ ImageColor3 = ThemeKey })
+                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme[ThemeKey] }, FadeInfo)
                 end
 
                 SItems["Button"]:OnHover(function()
                     if Settings.IsOpen then return end
-                    SItems["Button"]:Tween({ TextColor3 = Library.Theme["Text"] }, FadeInfo)
+                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Text"] }, FadeInfo)
                 end, function()
                     if Settings.IsOpen then return end
-                    SItems["Button"]:Tween({ TextColor3 = Library.Theme["Inactive Text"] }, FadeInfo)
+                    SItems["Button"]:Tween({ ImageColor3 = Library.Theme["Inactive Text"] }, FadeInfo)
                 end)
 
                 function Settings:SetOpen(Bool)
