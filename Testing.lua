@@ -98,6 +98,7 @@ local Library = {
 
     ThemingStuff = { },
     ThemeMap = { },
+    ActiveTweens = setmetatable({ }, { __mode = "k" }),
 
     OpenFrames = { },
     IsSliding = false,
@@ -934,7 +935,27 @@ local Library = {
             return 
         end
 
+        -- เก็บเฉพาะ Tween ของ Property สีแยกไว้ เพื่อยกเลิกได้ทันทีเมื่อเปลี่ยน Theme
         local NewTween = TweenService:Create(Object, Info, Properties)
+        local HasColorProp = false
+        for Prop in Properties do
+            if Prop == "TextColor3" or Prop == "BackgroundColor3" or Prop == "ImageColor3" or Prop == "Color" or Prop == "ScrollBarImageColor3" or Prop == "PlaceholderColor3" then
+                HasColorProp = true
+                break
+            end
+        end
+        if HasColorProp then
+            if Library.ActiveTweens[Object] then
+                Library.ActiveTweens[Object]:Cancel()
+            end
+            Library.ActiveTweens[Object] = NewTween
+            NewTween.Completed:Once(function()
+                if Library and Library.ActiveTweens and Library.ActiveTweens[Object] == NewTween then
+                    Library.ActiveTweens[Object] = nil
+                end
+            end)
+        end
+
         NewTween:Play()
 
         return NewTween
@@ -1406,14 +1427,23 @@ local Library = {
         Library.Theme[Theme] = Color
 
         for _, Item in Library.ThemingStuff do
-            if not Item.Item or not Item.Item.Parent then
+            local Obj = Item.Item
+            if not Obj or not Obj.Parent then
                 continue
             end
             for Property, Value in Item.Properties do
                 if type(Value) == "string" and Value == Theme then
-                    Item.Item[Property] = Color
+                    if Library.ActiveTweens[Obj] then
+                        Library.ActiveTweens[Obj]:Cancel()
+                        Library.ActiveTweens[Obj] = nil
+                    end
+                    Obj[Property] = Color
                 elseif type(Value) == "function" then
-                    Item.Item[Property] = Value()
+                    if Library.ActiveTweens[Obj] then
+                        Library.ActiveTweens[Obj]:Cancel()
+                        Library.ActiveTweens[Obj] = nil
+                    end
+                    Obj[Property] = Value()
                 end
             end
         end
@@ -1580,7 +1610,7 @@ local Library = {
         ResetOnSpawn = false
     })
 
-    -- Preset Themes ทั้งหมด 24 ธีม
+    -- Preset Themes ทั้งหมด 12 ธีม (คัดเฉพาะยอดนิยมและสวยที่สุด)
     local PresetThemesFolder = Library.Directory .. Library.Folders.Themes .. "/"
     local function SavePresetTheme(Name, T)
         local Payload = {
@@ -1600,28 +1630,6 @@ local Library = {
     end
 
     local BuiltInPresets = {
-        -- ของเดิม
-        ["Sky"] = {
-            Accent = "#93eeff", Risky = "#ff5555", Background = "#141718", Inline = "#1f2324",
-            Outline = "#292d2e", Border = "#1a1d1d", Element = "#2e3131", Element2 = "#454a4b",
-            Hovered = "#444949", Text = "#ffffff", InactiveText = "#868686"
-        },
-        ["Magma"] = {
-            Accent = "#e92b1a", Risky = "#ff5555", Background = "#221c1c", Inline = "#1f1717",
-            Outline = "#291d1d", Border = "#000000", Element = "#292121", Element2 = "#363131",
-            Hovered = "#362a2a", Text = "#d0cfe3", InactiveText = "#867979"
-        },
-        ["Sand"] = {
-            Accent = "#ffe593", Risky = "#ff5555", Background = "#2d2e25", Inline = "#3f4137",
-            Outline = "#585344", Border = "#141403", Element = "#36362c", Element2 = "#414133",
-            Hovered = "#47473b", Text = "#d0cfe3", InactiveText = "#888784"
-        },
-        ["Navy"] = {
-            Accent = "#0066ff", Risky = "#ff5555", Background = "#1c1e24", Inline = "#202229",
-            Outline = "#252a36", Border = "#030303", Element = "#1d202b", Element2 = "#3e414b",
-            Hovered = "#282b31", Text = "#a5a4bb", InactiveText = "#65697e"
-        },
-
         -- HvH / Classic Inspired
         ["Gamesense"] = {
             Accent = "#a6e22e", Risky = "#ff5555", Background = "#101010", Inline = "#171717",
@@ -1642,23 +1650,6 @@ local Library = {
             Accent = "#d8869e", Risky = "#ff5c6c", Background = "#121215", Inline = "#18181c",
             Outline = "#2c2c34", Border = "#09090b", Element = "#202026", Element2 = "#2e2e36",
             Hovered = "#393944", Text = "#e8e4e6", InactiveText = "#807a7e"
-        },
-
-        -- Dark / Monochrome
-        ["Midnight"] = {
-            Accent = "#b0b0e0", Risky = "#ff5c5c", Background = "#0d0d10", Inline = "#141419",
-            Outline = "#30303a", Border = "#08080c", Element = "#202028", Element2 = "#2e2e38",
-            Hovered = "#383844", Text = "#e4e4f0", InactiveText = "#888898"
-        },
-        ["Obsidian"] = {
-            Accent = "#7b61ff", Risky = "#ff5252", Background = "#09090c", Inline = "#101015",
-            Outline = "#23232e", Border = "#040406", Element = "#181820", Element2 = "#252531",
-            Hovered = "#2f2f3f", Text = "#ececff", InactiveText = "#787890"
-        },
-        ["Monochrome"] = {
-            Accent = "#ffffff", Risky = "#ff6b6b", Background = "#0c0c0c", Inline = "#141414",
-            Outline = "#2d2d2d", Border = "#050505", Element = "#1f1f1f", Element2 = "#2c2c2c",
-            Hovered = "#383838", Text = "#f0f0f0", InactiveText = "#808080"
         },
 
         -- Popular Dev Themes
@@ -1683,51 +1674,26 @@ local Library = {
             Hovered = "#4c566a", Text = "#eceff4", InactiveText = "#818a9c"
         },
 
-        -- Vibrant & Aesthetic
+        -- Dark / Aesthetic
+        ["Midnight"] = {
+            Accent = "#b0b0e0", Risky = "#ff5c5c", Background = "#0d0d10", Inline = "#141419",
+            Outline = "#30303a", Border = "#08080c", Element = "#202028", Element2 = "#2e2e38",
+            Hovered = "#383844", Text = "#e4e4f0", InactiveText = "#888898"
+        },
+        ["Monochrome"] = {
+            Accent = "#ffffff", Risky = "#ff6b6b", Background = "#0c0c0c", Inline = "#141414",
+            Outline = "#2d2d2d", Border = "#050505", Element = "#1f1f1f", Element2 = "#2c2c2c",
+            Hovered = "#383838", Text = "#f0f0f0", InactiveText = "#808080"
+        },
         ["Sakura"] = {
             Accent = "#ff9ec4", Risky = "#ff5c77", Background = "#141015", Inline = "#1c161e",
             Outline = "#352838", Border = "#0b080c", Element = "#261e29", Element2 = "#362b3b",
             Hovered = "#423447", Text = "#f5e9ef", InactiveText = "#947d89"
         },
-        ["Crimson"] = {
-            Accent = "#ff3b5c", Risky = "#ff6b6b", Background = "#120c0e", Inline = "#1a1114",
-            Outline = "#362027", Border = "#080506", Element = "#26181d", Element2 = "#38232b",
-            Hovered = "#472c36", Text = "#f5e4e8", InactiveText = "#96747d"
-        },
-        ["Emerald"] = {
-            Accent = "#2ee59d", Risky = "#ff5f6d", Background = "#0c1210", Inline = "#121c18",
-            Outline = "#22362e", Border = "#060908", Element = "#1a2923", Element2 = "#263d34",
-            Hovered = "#314d42", Text = "#e3f5ee", InactiveText = "#739487"
-        },
-        ["Cyberpunk"] = {
-            Accent = "#fcee0a", Risky = "#ff2a6d", Background = "#0d0d14", Inline = "#14141f",
-            Outline = "#2b2b42", Border = "#07070b", Element = "#1d1d2e", Element2 = "#2c2c45",
-            Hovered = "#383859", Text = "#f2f5ff", InactiveText = "#7f82a3"
-        },
-        ["Sunset"] = {
-            Accent = "#ff8c5a", Risky = "#ff4d6d", Background = "#140f10", Inline = "#1d1517",
-            Outline = "#38282b", Border = "#0b0809", Element = "#281d20", Element2 = "#3b2c30",
-            Hovered = "#4a373c", Text = "#f7ebe6", InactiveText = "#99807a"
-        },
         ["Ocean"] = {
             Accent = "#00d4ff", Risky = "#ff5c7a", Background = "#0a1117", Inline = "#101a24",
             Outline = "#1f3245", Border = "#05090c", Element = "#172533", Element2 = "#22374c",
             Hovered = "#2c4661", Text = "#e3f2ff", InactiveText = "#6e8ca6"
-        },
-        ["Lavender"] = {
-            Accent = "#b79cff", Risky = "#ff6178", Background = "#110f17", Inline = "#181521",
-            Outline = "#2f2a40", Border = "#09080c", Element = "#221e2e", Element2 = "#312c42",
-            Hovered = "#3d3752", Text = "#eeeaff", InactiveText = "#847b9e"
-        },
-        ["Matcha"] = {
-            Accent = "#a3d977", Risky = "#ff6b6b", Background = "#10130e", Inline = "#171c15",
-            Outline = "#2d3629", Border = "#080a07", Element = "#21281e", Element2 = "#303a2c",
-            Hovered = "#3b4736", Text = "#eaf2e6", InactiveText = "#7e8f77"
-        },
-        ["Royal Gold"] = {
-            Accent = "#f5c542", Risky = "#ff5252", Background = "#11100c", Inline = "#191711",
-            Outline = "#363122", Border = "#080705", Element = "#26231a", Element2 = "#383426",
-            Hovered = "#474130", Text = "#f5f0e1", InactiveText = "#968c72"
         }
     }
 
@@ -1769,7 +1735,7 @@ local Library = {
             end
 
             local Items = { } do 
-                -- ปุ่ม Colorpicker แบบไร้ขอบ (ไม่มี UIStroke) แทนที่ด้วย Gloss Highlight + Dual Glow
+                -- ปุ่ม Colorpicker แบบไร้ขอบ (ไม่มี UIStroke / ไม่มีขอบสีขาว)
                 Items["ColorpickerButton"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
@@ -1818,29 +1784,6 @@ local Library = {
                     Color = ColorSequence.new{
                         ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
                         ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 190, 200))
-                    }
-                })
-
-                -- เส้นแสง Gloss ด้านบนให้ดูมีมิติแทนเส้นขอบแข็ง
-                Items["TopHighlight"] = Library:Create("Frame", {
-                    Name = "\0",
-                    Parent = Items["ColorpickerButton"].Instance,
-                    Position = UDim2.new(0, 2, 0, 0),
-                    Size = UDim2.new(1, -4, 0, 1),
-                    BorderSizePixel = 0,
-                    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-                    BackgroundTransparency = 0.45,
-                    ZIndex = 6
-                })
-                AddCorner(Items["TopHighlight"], CORNER.Tiny)
-                Library:Create("UIGradient", {
-                    Name = "\0",
-                    Parent = Items["TopHighlight"].Instance,
-                    Rotation = 0,
-                    Transparency = NumberSequence.new{
-                        NumberSequenceKeypoint.new(0, 1),
-                        NumberSequenceKeypoint.new(0.5, 0),
-                        NumberSequenceKeypoint.new(1, 1)
                     }
                 })
 
@@ -2118,9 +2061,6 @@ local Library = {
                 Items["ColorpickerFill"]:Tween({
                     BackgroundColor3 = Colorpicker.Color,
                     BackgroundTransparency = Alpha
-                })
-                Items["TopHighlight"]:Tween({
-                    BackgroundTransparency = math.clamp(0.45 + (0.55 * Alpha), 0, 1)
                 })
                 Items["Glow"]:Tween({
                     ImageColor3 = Colorpicker.Color,
@@ -5236,10 +5176,27 @@ local Library = {
                 }):AddToTheme({BackgroundColor3 = 'Background'})
                 AddCorner(Items["OptionHolder"], CORNER.Popup)
                 AddStroke(Items["OptionHolder"], "Outline", 1)
+
+                -- แถบเลื่อนสำหรับ Dropdown ที่มีตัวเลือกเยอะ
+                Items["OptionScroll"] = Library:Create("ScrollingFrame", {
+                    Name = "\0",
+                    Parent = Items["OptionHolder"].Instance,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    Position = UDim2.new(0, 0, 0, 0),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Active = true,
+                    CanvasSize = UDim2.new(0, 0, 0, 0),
+                    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    ScrollBarThickness = 2,
+                    ScrollBarImageTransparency = 0.25,
+                    ScrollBarImageColor3 = Library.Theme["Accent"],
+                    ZIndex = OptionZIndex
+                }):AddToTheme({ScrollBarImageColor3 = 'Accent'})
                 
                 Library:Create("UIPadding", {
                     Name = "\0",
-                    Parent = Items["OptionHolder"].Instance,
+                    Parent = Items["OptionScroll"].Instance,
                     PaddingTop = UDim.new(0, 8),
                     PaddingBottom = UDim.new(0, 8),
                     PaddingRight = UDim.new(0, 8),
@@ -5248,7 +5205,7 @@ local Library = {
 
                 Items["OptionLayout"] = Library:Create("UIListLayout", {
                     Name = "\0",
-                    Parent = Items["OptionHolder"].Instance,
+                    Parent = Items["OptionScroll"].Instance,
                     Padding = UDim.new(0, 6),
                     SortOrder = Enum.SortOrder.LayoutOrder
                 })
@@ -5320,6 +5277,7 @@ local Library = {
             local OptionHolder = Items["OptionHolder"].Instance
             local RealDropdown = Items["RealDropdown"].Instance
             local IsSettings = Dropdown.Section and Dropdown.Section.IsSettings
+            local MaxDropdownHeight = (7 * 16) + (6 * 6) + 16 -- 164px (~7 รายการก่อนเริ่มเลื่อน)
 
             local function GetDropdownTargetHeight()
                 local Count = 0
@@ -5329,7 +5287,8 @@ local Library = {
                     end
                 end
                 if Count > 0 then
-                    return (Count * 16) + ((Count - 1) * 6) + 16
+                    local FullHeight = (Count * 16) + ((Count - 1) * 6) + 16
+                    return math.min(FullHeight, MaxDropdownHeight)
                 end
                 return 20
             end
@@ -5398,12 +5357,12 @@ local Library = {
                     FontFace = Library.Font,
                     TextSize = Library.FontSize,
                     TextXAlignment = Enum.TextXAlignment.Left,
-                    Parent = Items["OptionHolder"].Instance,
+                    Parent = Items["OptionScroll"].Instance,
                     TextColor3 = Library.Theme["Inactive Text"],
                     Text = Value,
                     AutoButtonColor = false,
                     Active = true,
-                    Size = UDim2.new(1, 0, 0, 16),
+                    Size = UDim2.new(1, -4, 0, 16),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     ZIndex = OptionZIndex
