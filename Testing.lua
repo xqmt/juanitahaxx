@@ -102,6 +102,7 @@ local Library = {
 
     OpenFrames = { },
     IsSliding = false,
+    IsScrollingDropdown = false,
 
     GlowEnabled = true,
     GlowElements = { },
@@ -1456,8 +1457,16 @@ local Library = {
             return 
         end 
 
-        Library:Connect(Object.MouseEnter, OnHoverEnter)
-        Library:Connect(Object.MouseLeave, OnHoverLeave)
+        Library:Connect(Object.MouseEnter, function(...)
+            if Library.IsSliding or Library.IsScrollingDropdown then
+                return
+            end
+            OnHoverEnter(...)
+        end)
+
+        Library:Connect(Object.MouseLeave, function(...)
+            OnHoverLeave(...)
+        end)
     end
 
     Library.GetScreenScale = function(Self)
@@ -5197,16 +5206,17 @@ local Library = {
                     ZIndex = OptionZIndex
                 })
 
-                -- Custom Glowing Scrollbar Thumb
+                -- Custom Glowing Scrollbar Thumb (เพิ่มความสว่าง + Glow 2 ชั้น + ขยับออกจากขอบขวาไม่ให้โดนตัด)
                 Items["ScrollTrack"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["OptionHolder"].Instance,
                     AnchorPoint = Vector2.new(1, 0),
-                    Position = UDim2.new(1, -3, 0, 6),
-                    Size = UDim2.new(0, IsMobile and 4 or 3, 1, -12),
+                    Position = UDim2.new(1, -5, 0, 8),
+                    Size = UDim2.new(0, IsMobile and 4 or 3, 1, -16),
                     BackgroundColor3 = Library.Theme["Element"],
                     BackgroundTransparency = 0.65,
                     BorderSizePixel = 0,
+                    ClipsDescendants = false,
                     Visible = false,
                     ZIndex = OptionZIndex + 1
                 }):AddToTheme({ BackgroundColor3 = "Element" })
@@ -5219,21 +5229,36 @@ local Library = {
                     Size = UDim2.new(1, 0, 0.4, 0),
                     BackgroundColor3 = Library.Theme["Accent"],
                     BorderSizePixel = 0,
-                    ZIndex = OptionZIndex + 2
+                    ClipsDescendants = false,
+                    ZIndex = OptionZIndex + 3
                 }):AddToTheme({ BackgroundColor3 = "Accent" })
                 AddCorner(Items["ScrollThumb"], CORNER.Tiny)
 
+                -- Glow ชั้นนอก (ฟุ้งกว้าง)
                 Items["ScrollThumbGlow"] = CreateGlow(
                     Items["ScrollThumb"].Instance,
                     Library.Theme["Accent"],
                     true,
-                    10,
+                    14,
                     OptionZIndex + 1,
-                    GLOW_TRANSPARENCY
+                    0.32
                 )
                 Library:RegisterGlow(Items["ScrollThumbGlow"], function()
                     return Items["ScrollTrack"].Instance.Visible
-                end, GLOW_TRANSPARENCY)
+                end, 0.32)
+
+                -- Glow ชั้นใน (แกนสว่างคมชัด)
+                Items["ScrollThumbCoreGlow"] = CreateGlow(
+                    Items["ScrollThumb"].Instance,
+                    Library.Theme["Accent"],
+                    true,
+                    5,
+                    OptionZIndex + 2,
+                    0.18
+                )
+                Library:RegisterGlow(Items["ScrollThumbCoreGlow"], function()
+                    return Items["ScrollTrack"].Instance.Visible
+                end, 0.18)
 
                 local function UpdateDropdownScrollbar()
                     local Scroll = Items["OptionScroll"].Instance
@@ -5252,7 +5277,40 @@ local Library = {
                     end
                 end
 
-                Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("CanvasPosition"), UpdateDropdownScrollbar)
+                -- ล็อกไม่ให้ Hover ปุ่มอื่นเด้งตอนนิ้วแตะเลื่อน Dropdown
+                local ActiveScrollInput = nil
+                Items["OptionScroll"]:Connect("InputBegan", function(Input)
+                    if Input.UserInputType == Enum.UserInputType.Touch or Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                        ActiveScrollInput = Input
+                        Library.IsScrollingDropdown = true
+                    end
+                end)
+
+                Library:Connect(UserInputService.InputEnded, function(Input)
+                    if ActiveScrollInput and (Input == ActiveScrollInput or Input.UserInputType == Enum.UserInputType.MouseButton1) then
+                        ActiveScrollInput = nil
+                        task.defer(function()
+                            Library.IsScrollingDropdown = false
+                        end)
+                    end
+                end)
+
+                -- กันกรณีเลื่อนด้วย scroll wheel บน PC
+                local ScrollResetToken = 0
+                Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("CanvasPosition"), function()
+                    UpdateDropdownScrollbar()
+                    if not ActiveScrollInput then
+                        Library.IsScrollingDropdown = true
+                        ScrollResetToken += 1
+                        local MyToken = ScrollResetToken
+                        task.delay(0.15, function()
+                            if ScrollResetToken == MyToken and not ActiveScrollInput then
+                                Library.IsScrollingDropdown = false
+                            end
+                        end)
+                    end
+                end)
+
                 Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("AbsoluteCanvasSize"), UpdateDropdownScrollbar)
                 Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("AbsoluteWindowSize"), UpdateDropdownScrollbar)
                 
