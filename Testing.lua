@@ -30,6 +30,9 @@ local TOPBAR_GLOW_TRANSPARENCY = 0.42
 local BACKDROP_TRANSPARENCY = 0.55
 local BACKDROP_BLUR_SIZE = 10
 
+-- Ring opacities จาก lib.lua.txt (Ui::shadow)
+local SHADOW = { 33, 23, 19, 16, 12, 8, 6 }
+
 -- ระยะ Corner แบบ Modern พอดีๆ (ไม่โค้งเกินไป)
 local CORNER = {
     Window = 8,
@@ -103,6 +106,7 @@ local Library = {
     GlowEnabled = true,
     GlowElements = { },
     GlowInstances = { },
+    ToggleUpdaters = { },
     FadeControllers = { },
     TextObjects = { },
 
@@ -306,6 +310,41 @@ local Library = {
                 NumberSequenceKeypoint.new(1, EndTrans or 0.96)
             }
         })
+    end
+
+    -- Shadow helper จาก lib.lua.txt (ใช้เฟรมซ้อนไล่ความโปร่งใส)
+    local function CreateShadow(Parent, Radius, ZIndex)
+        local Target = (type(Parent) == "table" and Parent.Instance) or Parent
+        if not Target then return nil end
+        local Z = ZIndex or 0
+        local R = Radius or CORNER.Popup
+
+        local Holder = Library:Create("Frame", {
+            Name = "\0",
+            Parent = Target,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Size = UDim2.fromScale(1, 1),
+            Position = UDim2.fromOffset(0, 0),
+            ZIndex = Z
+        })
+
+        for i = #SHADOW, 1, -1 do
+            local s = i * 2
+            local Ring = Library:Create("Frame", {
+                Name = "\0",
+                Parent = Holder.Instance,
+                BackgroundColor3 = Color3.fromRGB(0, 0, 0),
+                BackgroundTransparency = 1 - SHADOW[i] / 255,
+                BorderSizePixel = 0,
+                Position = UDim2.fromOffset(-s, -s + 1),
+                Size = UDim2.new(1, 2 * s, 1, 2 * s),
+                ZIndex = Z
+            })
+            AddCorner(Ring, R + s)
+        end
+
+        return Holder
     end
 
     local function CreateGlow(Parent, ImageColor, IsThemeAccent, Spread, ZIndex, CustomTrans)
@@ -890,6 +929,11 @@ local Library = {
                 local TargetTrans = Entry.Transparency or GLOW_TRANSPARENCY
                 Entry.Glow:Tween({ ImageTransparency = ShouldShow and TargetTrans or 1 }, GlowInfo)
             end
+        end
+
+        -- อัปเดตสไตล์ขอบ Toggle ทันทีเมื่อเปิด/ปิด Glow
+        for _, UpdateFn in Library.ToggleUpdaters do
+            UpdateFn()
         end
     end
 
@@ -1551,6 +1595,7 @@ local Library = {
                     Size = UDim2.new(0, 23, 0, 10),
                     BorderSizePixel = 0,
                     ClipsDescendants = false,
+                    ZIndex = 3,
                     BackgroundColor3 = Color3.fromRGB(35, 35, 35)
                 })
                 AddCorner(Items["ColorpickerButton"], CORNER.ColorSwatch)
@@ -1565,7 +1610,7 @@ local Library = {
                     Image = CheckerAsset,
                     ScaleType = Enum.ScaleType.Tile,
                     TileSize = UDim2.new(0, 6, 0, 6),
-                    ZIndex = 1
+                    ZIndex = 4
                 })
                 AddCorner(Items["ButtonChecker"], CORNER.ColorSwatch)
 
@@ -1576,7 +1621,7 @@ local Library = {
                     BorderSizePixel = 0,
                     BackgroundColor3 = Color3.fromRGB(255, 57, 83),
                     BackgroundTransparency = 0,
-                    ZIndex = 2
+                    ZIndex = 5
                 })
                 AddCorner(Items["ColorpickerFill"], CORNER.ColorSwatch)
                 
@@ -1590,7 +1635,8 @@ local Library = {
                     }
                 })
 
-                Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 16, 0, GLOW_TRANSPARENCY)
+                -- แก้ ZIndex เป็น 2 เพื่อไม่ให้โดน Section/Inline บังในโหมด Global
+                Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 16, 2, GLOW_TRANSPARENCY)
                 Library:RegisterGlow(Items["Glow"], nil, GLOW_TRANSPARENCY)
 
                 Items["ColorpickerWindow"] = Library:Create("TextButton", {
@@ -1612,8 +1658,8 @@ local Library = {
                 AddCorner(Items["ColorpickerWindow"], CORNER.Popup)
                 AddStroke(Items["ColorpickerWindow"], "Outline", 1)
 
-                Items["WindowGlow"] = CreateGlow(Items["ColorpickerWindow"].Instance, Library.Theme["Accent"], true, 24, Library.ZIndexOrder.ColorpickerWindow - 1, 0.72)
-                Library:RegisterGlow(Items["WindowGlow"], nil, 0.72)
+                -- เปลี่ยนจาก WindowGlow เป็น Shadow
+                Items["WindowShadow"] = CreateShadow(Items["ColorpickerWindow"].Instance, CORNER.Popup, Library.ZIndexOrder.ColorpickerWindow - 1)
                 
                 Items["CurrentColor"] = Library:Create("Frame", {
                     Name = "\0",
@@ -2185,8 +2231,8 @@ local Library = {
                 AddCorner(Items["KeybindWindow"], CORNER.Popup)
                 AddStroke(Items["KeybindWindow"], "Outline", 1)
 
-                Items["WindowGlow"] = CreateGlow(Items["KeybindWindow"].Instance, Library.Theme["Accent"], true, 22, Library.ZIndexOrder.KeybindWindow - 1, 0.72)
-                Library:RegisterGlow(Items["WindowGlow"], nil, 0.72)
+                -- เปลี่ยนจาก WindowGlow เป็น Shadow
+                Items["WindowShadow"] = CreateShadow(Items["KeybindWindow"].Instance, CORNER.Popup, Library.ZIndexOrder.KeybindWindow - 1)
                 
                 Library:Create("UIPadding", {
                     Name = "\0",
@@ -2560,6 +2606,7 @@ local Library = {
                     Position = UDim2.new(0, 94, 0, GuiInset + 10),
                     Size = UDim2.new(0, 0, 0, 38),
                     BorderSizePixel = 0,
+                    ZIndex = 1,
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundColor3 = Library.Theme["Background"]
                 }):AddToTheme({BackgroundColor3 = 'Background'})
@@ -2568,10 +2615,10 @@ local Library = {
 
                 Items["Watermark"]:MakeDraggable()
 
-                Items["OuterGlow"] = CreateGlow(Items["Watermark"].Instance, Library.Theme["Accent"], true, 22, 0, 0.72)
-                Library:RegisterGlow(Items["OuterGlow"], nil, 0.72)
+                -- เปลี่ยนจาก OuterGlow เป็น Shadow
+                Items["Shadow"] = CreateShadow(Items["Watermark"].Instance, CORNER.Popup, 0)
 
-                -- Topbar gradient ไล่สีจางไปด้านขวา
+                -- Topbar gradient ไล่สีจางไปด้านขวา (ไม่โดน UIPadding ดันทับ Inline แล้ว)
                 Items["Liner"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Watermark"].Instance,
@@ -2579,18 +2626,27 @@ local Library = {
                     Position = UDim2.new(0, 6, 0, 0),
                     Size = UDim2.new(1, -12, 0, 2),
                     BorderSizePixel = 0,
-                    ZIndex = 3,
+                    ZIndex = 4,
                     BackgroundColor3 = Library.Theme["Accent"]
                 }):AddToTheme({BackgroundColor3 = 'Accent'})
                 AddCorner(Items["Liner"], CORNER.Tiny)
                 AddRightFadeGradient(Items["Liner"], 0, 0.25, 0.95)
                 
-                Items["Glow"] = CreateGlow(Items["Liner"].Instance, Library.Theme["Accent"], true, 16, 2, TOPBAR_GLOW_TRANSPARENCY)
-                Library:RegisterGlow(Items["Glow"], nil, TOPBAR_GLOW_TRANSPARENCY)
-                
-                Library:Create("UIPadding", {
+                -- แยก Padding Wrapper เพื่อไม่ให้กระทบ Shadow และ Liner
+                Items["ContentWrap"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Watermark"].Instance,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Position = UDim2.new(0, 0, 0, 0),
+                    Size = UDim2.new(0, 0, 1, 0),
+                    ZIndex = 2,
+                    AutomaticSize = Enum.AutomaticSize.X
+                })
+
+                Library:Create("UIPadding", {
+                    Name = "\0",
+                    Parent = Items["ContentWrap"].Instance,
                     PaddingTop = UDim.new(0, 7),
                     PaddingBottom = UDim.new(0, 6),
                     PaddingRight = UDim.new(0, 6),
@@ -2599,10 +2655,11 @@ local Library = {
                 
                 Items["Inline"] = Library:Create("Frame", {
                     Name = "\0",
-                    Parent = Items["Watermark"].Instance,
-                    Size = UDim2.new(0, 0, 0, 24),
+                    Parent = Items["ContentWrap"].Instance,
+                    Size = UDim2.new(0, 0, 1, 0),
                     Position = UDim2.new(0, 0, 0, 0),
                     BorderSizePixel = 0,
+                    ZIndex = 2,
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundColor3 = Library.Theme["Inline"]
                 }):AddToTheme({BackgroundColor3 = 'Inline'})
@@ -2615,6 +2672,7 @@ local Library = {
                     BackgroundTransparency = 1,
                     Size = UDim2.new(0, 0, 1, 0),
                     BorderSizePixel = 0,
+                    ZIndex = 3,
                     AutomaticSize = Enum.AutomaticSize.X
                 })
                 
@@ -2643,6 +2701,7 @@ local Library = {
                     Text = Watermark.Name,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
+                    ZIndex = 3,
                     AutomaticSize = Enum.AutomaticSize.XY
                 }):AddToTheme({TextColor3 = 'Accent'})
                 
@@ -2669,6 +2728,7 @@ local Library = {
                     Parent = Items["Holder"].Instance,
                     Size = UDim2.new(0, 1, 1, -10),
                     BorderSizePixel = 0,
+                    ZIndex = 3,
                     BackgroundTransparency = 0.25,
                     BackgroundColor3 = Library.Theme["Outline"]
                 }):AddToTheme({BackgroundColor3 = 'Outline'})
@@ -2682,8 +2742,15 @@ local Library = {
                     Text = Text,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
+                    ZIndex = 3,
                     AutomaticSize = Enum.AutomaticSize.XY
                 }):AddToTheme({TextColor3 = 'Text'})
+
+                Library:Create("UIPadding", {
+                    Name = "\0",
+                    Parent = NewItem.Instance,
+                    PaddingBottom = UDim.new(0, 1)
+                })
 
                 function NewItem:SetText(Text)
                     NewItem.Instance.Text = tostring(Text)
@@ -2717,6 +2784,7 @@ local Library = {
                     Size = UDim2.new(0, 34, 0, 46), 
                     ClipsDescendants = false, 
                     BorderSizePixel = 0, 
+                    ZIndex = 1,
                     BackgroundColor3 = Library.Theme["Background"]
                 }):AddToTheme({BackgroundColor3 = "Background"})
                 AddCorner(Items["KeybindList"], CORNER.Popup)
@@ -2724,38 +2792,28 @@ local Library = {
 
                 Items["KeybindList"]:MakeDraggable()
 
-                Items["OuterGlow"] = CreateGlow(Items["KeybindList"].Instance, Library.Theme["Accent"], true, 22, 0, 0.72)
-                Library:RegisterGlow(Items["OuterGlow"], nil, 0.72)
-        
-                Library:Create("UIPadding", {
-                    Parent = Items["KeybindList"].Instance, 
-                    PaddingTop = UDim.new(0, 8), 
-                    PaddingBottom = UDim.new(0, 8), 
-                    PaddingRight = UDim.new(0, 8), 
-                    PaddingLeft = UDim.new(0, 8)
-                })
+                -- เปลี่ยนจาก OuterGlow เป็น Shadow
+                Items["Shadow"] = CreateShadow(Items["KeybindList"].Instance, CORNER.Popup, 0)
         
                 Items["Liner"] = Library:Create("Frame", {
                     Parent = Items["KeybindList"].Instance, 
                     AnchorPoint = Vector2.new(0, 0), 
-                    Position = UDim2.new(0, 0, 0, -2), 
-                    Size = UDim2.new(1, 0, 0, 2), 
+                    Position = UDim2.new(0, 6, 0, 0), 
+                    Size = UDim2.new(1, -12, 0, 2), 
                     BorderSizePixel = 0, 
-                    ZIndex = 3,
+                    ZIndex = 4,
                     BackgroundColor3 = Library.Theme["Accent"]
                 }):AddToTheme({BackgroundColor3 = "Accent"})
                 AddCorner(Items["Liner"], CORNER.Tiny)
                 AddRightFadeGradient(Items["Liner"], 0, 0.25, 0.95)
         
-                Items["Glow"] = CreateGlow(Items["Liner"].Instance, Library.Theme["Accent"], true, 16, 2, TOPBAR_GLOW_TRANSPARENCY)
-                Library:RegisterGlow(Items["Glow"], nil, TOPBAR_GLOW_TRANSPARENCY)
-        
                 Items["Inline"] = Library:Create("Frame", {
                     Parent = Items["KeybindList"].Instance, 
                     Size = UDim2.new(0, 8, 0, 24), 
-                    Position = UDim2.new(0, 0, 0, 4), 
+                    Position = UDim2.new(0, 8, 0, 10), 
                     ClipsDescendants = true,
                     BorderSizePixel = 0, 
+                    ZIndex = 2,
                     BackgroundColor3 = Library.Theme["Inline"]
                 }):AddToTheme({BackgroundColor3 = "Inline"})
                 AddCorner(Items["Inline"], CORNER.Element)
@@ -2766,6 +2824,7 @@ local Library = {
                     BackgroundTransparency = 1, 
                     Position = UDim2.new(0, 0, 0, 0), 
                     Size = UDim2.new(0, 0, 0, 24), 
+                    ZIndex = 3,
                     BorderSizePixel = 0
                 })
             end
@@ -2801,7 +2860,7 @@ local Library = {
                 Items["Content"].Instance.Size = UDim2.new(0, Width, 0, TargetHeight)
         
                 Items["Inline"]:Tween({Size = UDim2.new(0, Width + 16, 0, TargetHeight)}, KeybindTweenInfo)
-                Items["KeybindList"]:Tween({Size = UDim2.new(0, Width + 32, 0, TargetHeight + 22)}, KeybindTweenInfo)
+                Items["KeybindList"]:Tween({Size = UDim2.new(0, Width + 32, 0, TargetHeight + 18)}, KeybindTweenInfo)
 
                 local ActiveKeys = { }
 
@@ -2827,6 +2886,7 @@ local Library = {
                     Text = Name .. " - " .. Mode .. " [" .. Key .. "]", 
                     BackgroundTransparency = 1, 
                     BorderSizePixel = 0, 
+                    ZIndex = 3,
                     Size = UDim2.new(0, 0, 0, 14), 
                     Position = UDim2.new(0, -8, 0, 6), 
                     TextTransparency = 1, 
@@ -2926,14 +2986,15 @@ local Library = {
                     Position = UDim2.new(0, -280, 0, GuiInset + Padding + 4),
                     BorderSizePixel = 0,
                     ClipsDescendants = false,
+                    ZIndex = 1,
                     AutomaticSize = Enum.AutomaticSize.X,
                     BackgroundColor3 = Library.Theme["Inline"]
                 }):AddToTheme({BackgroundColor3 = "Inline"})
                 AddCorner(Items["Notification"], CORNER.Section)
                 AddStroke(Items["Notification"], "Outline", 1)
 
-                Items["Glow"] = CreateGlow(Items["Notification"].Instance, Color, false, 16, 0, 0.72)
-                Library:RegisterGlow(Items["Glow"], nil, 0.72)
+                -- เปลี่ยนจาก Glow เป็น Shadow
+                Items["Shadow"] = CreateShadow(Items["Notification"].Instance, CORNER.Section, 0)
         
                 Library:Create("UIPadding", {
                     Name = "\0",
@@ -2953,6 +3014,7 @@ local Library = {
                     BackgroundTransparency = 1,
                     Position = UDim2.new(0, 3, 0.5, 0),
                     BorderSizePixel = 0,
+                    ZIndex = 2,
                     AutomaticSize = Enum.AutomaticSize.XY
                 }):AddToTheme({TextColor3 = "Text"})
         
@@ -2962,6 +3024,7 @@ local Library = {
                     Position = UDim2.new(0, -6, 0.5, -8),
                     Size = UDim2.new(0, 2, 0, 16),
                     BorderSizePixel = 0,
+                    ZIndex = 2,
                     BackgroundColor3 = Color
                 })
                 AddCorner(Items["Liner"], CORNER.Tiny)
@@ -2973,6 +3036,7 @@ local Library = {
                     Position = UDim2.new(0, -6, 1, -1),
                     Size = UDim2.new(1, 12, 0, 2),
                     BorderSizePixel = 0,
+                    ZIndex = 2,
                     BackgroundColor3 = Color
                 })
                 AddCorner(Items["DurationLiner"], CORNER.Tiny)
@@ -2980,19 +3044,29 @@ local Library = {
         
                 Notification.Items = Items
             end
+
+            local ShadowHolder = Items["Shadow"].Instance
+            local SavedShadow = { }
+            for _, Child in ShadowHolder:GetChildren() do
+                if Child:IsA("Frame") then
+                    SavedShadow[Child] = Child.BackgroundTransparency
+                end
+            end
         
             local FadeNotification = function(Transparency)
                 Items["Notification"]:Tween({BackgroundTransparency = Transparency}, NotifTweenInfo)
         
                 for _, Value in Items["Notification"].Instance:GetDescendants() do
-                    if Value:IsA("TextLabel") then
+                    if Value == ShadowHolder then
+                        continue
+                    elseif SavedShadow[Value] then
+                        Library:Tween({BackgroundTransparency = Transparency >= 1 and 1 or SavedShadow[Value]}, NotifTweenInfo, Value)
+                    elseif Value:IsA("TextLabel") then
                         Library:Tween({TextTransparency = Transparency}, NotifTweenInfo, Value)
                     elseif Value:IsA("Frame") then
                         Library:Tween({BackgroundTransparency = Transparency}, NotifTweenInfo, Value)
                     elseif Value:IsA("UIStroke") then
                         Library:Tween({Transparency = Transparency}, NotifTweenInfo, Value)
-                    elseif Value:IsA("ImageLabel") and Library.GlowInstances[Value] then
-                        Library:Tween({ImageTransparency = Transparency >= 1 and 1 or (Library.GlowEnabled and 0.72 or 1)}, NotifTweenInfo, Value)
                     end
                 end
             end
@@ -3008,14 +3082,14 @@ local Library = {
             Items["Notification"].Instance.BackgroundTransparency = 1
         
             for Index, Value in Items["Notification"].Instance:GetDescendants() do
-                if Value:IsA("TextLabel") then
+                if Value == ShadowHolder then
+                    continue
+                elseif Value:IsA("TextLabel") then
                     Value.TextTransparency = 1
                 elseif Value:IsA("Frame") then
                     Value.BackgroundTransparency = 1
                 elseif Value:IsA("UIStroke") then
                     Value.Transparency = 1
-                elseif Value:IsA("ImageLabel") then
-                    Value.ImageTransparency = 1
                 end
             end
         
@@ -3081,13 +3155,14 @@ local Library = {
                     Position = UDim2.new(0.5, 0, 0.5, 0),
                     Size = UDim2.new(0, 613, 0, 453),
                     BorderSizePixel = 0,
+                    ZIndex = 1,
                     BackgroundColor3 = Library.Theme["Background"]
                 }):AddToTheme({BackgroundColor3 = 'Background'})
                 AddCorner(Items["Outline"], CORNER.Window)
                 AddStroke(Items["Outline"], "Outline", 1)
 
-                Items["WindowGlow"] = CreateGlow(Items["Outline"].Instance, Library.Theme["Accent"], true, 30, 0, 0.68)
-                Library:RegisterGlow(Items["WindowGlow"], nil, 0.68)
+                -- เปลี่ยน Mainframe จาก WindowGlow เป็น Shadow
+                Items["WindowShadow"] = CreateShadow(Items["Outline"].Instance, CORNER.Window, 0)
 
                 Items["Outline"]:MakeDraggable()
                 Items["Outline"]:MakeResizeable(Vector2.new(Items["Outline"].Instance.AbsoluteSize.X, Items["Outline"].Instance.AbsoluteSize.Y))
@@ -3098,6 +3173,7 @@ local Library = {
                     Position = UDim2.new(0, 0, 0, 0),
                     Size = UDim2.new(1, 0, 1, 0),
                     BorderSizePixel = 0,
+                    ZIndex = 1,
                     BackgroundTransparency = 1
                 })
 
@@ -3165,6 +3241,7 @@ local Library = {
                     Position = UDim2.new(0, 0, 0, 34),
                     ClipsDescendants = true,
                     Size = UDim2.new(1, 0, 1, -34),
+                    ZIndex = 1,
                     BorderSizePixel = 0
                 })
 
@@ -3301,6 +3378,7 @@ local Library = {
                     Position = UDim2.new(0, 10, 0, GuiInset + 10),
                     Size = UDim2.new(0, 74, 0, 28),
                     BorderSizePixel = 0,
+                    ZIndex = 1,
                     AutoButtonColor = false,
                     Text = "",
                     BackgroundColor3 = Library.Theme["Background"]
@@ -3308,18 +3386,19 @@ local Library = {
                 AddCorner(MobileToggle, CORNER.Popup)
                 AddStroke(MobileToggle, "Outline", 1)
 
+                -- เปลี่ยนจาก MobileGlow เป็น Shadow
+                CreateShadow(MobileToggle.Instance, CORNER.Popup, 0)
+
                 local MobileLiner = Library:Create("Frame", {
                     Parent = MobileToggle.Instance,
                     Size = UDim2.new(1, -12, 0, 2),
                     Position = UDim2.new(0, 6, 0, 0),
                     BorderSizePixel = 0,
+                    ZIndex = 2,
                     BackgroundColor3 = Library.Theme["Accent"]
                 }):AddToTheme({ BackgroundColor3 = "Accent" })
                 AddCorner(MobileLiner, CORNER.Tiny)
                 AddRightFadeGradient(MobileLiner, 0, 0.25, 0.92)
-
-                local MobileGlow = CreateGlow(MobileLiner.Instance, Library.Theme["Accent"], true, 14, 0, TOPBAR_GLOW_TRANSPARENCY)
-                Library:RegisterGlow(MobileGlow, nil, TOPBAR_GLOW_TRANSPARENCY)
 
                 local MobileLabel = Library:Create("TextLabel", {
                     Parent = MobileToggle.Instance,
@@ -3329,6 +3408,7 @@ local Library = {
                     Text = "menu",
                     Size = UDim2.new(1, 0, 1, -2),
                     Position = UDim2.new(0, 0, 0, 2),
+                    ZIndex = 2,
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0
                 }):AddToTheme({ TextColor3 = "Accent" })
@@ -3686,7 +3766,6 @@ local Library = {
                     BorderSizePixel = 0
                 })
                 
-                -- Toggle คงสไตล์เดิม แต่เพิ่ม UICorner นิดๆ (3px) เพื่อไม่ให้ Glow ดูเหลี่ยม
                 Items["Outline"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
@@ -3749,16 +3828,21 @@ local Library = {
                     }
                 })
 
+                -- AccentFill อยู่ที่ Outline เพื่อให้ขยายเต็มกล่องได้เมื่อเปิด Glow (ไร้ขอบดำตัดกับแสง)
                 Items["AccentFill"] = Library:Create("Frame", {
                     Name = "\0",
-                    Parent = Items["Indicator"].Instance,
-                    Size = UDim2.new(1, 0, 1, 0),
+                    Parent = Items["Outline"].Instance,
+                    Position = UDim2.new(0, 2, 0, 2),
+                    Size = UDim2.new(1, -4, 1, -4),
                     BorderSizePixel = 0,
                     ZIndex = 5,
                     BackgroundTransparency = 1,
                     BackgroundColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Accent"]
                 }):AddToTheme({BackgroundColor3 = Toggle.Risky and 'Risky' or 'Accent'})
-                AddCorner(Items["AccentFill"], CORNER.Tiny)
+                AddCorner(Items["AccentFill"], CORNER.Toggle)
+
+                -- Stroke สี Accent/Risky แบบนุ่มๆ แทนขอบดำเมื่อเปิด Glow
+                Items["GlowRing"] = AddStroke(Items["AccentFill"], Toggle.Risky and "Risky" or "Accent", 1, 1)
 
                 Library:Create("UIGradient", {
                     Name = "\0",
@@ -3766,7 +3850,7 @@ local Library = {
                     Rotation = 90,
                     Color = ColorSequence.new{
                         ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                        ColorSequenceKeypoint.new(1, Color3.fromRGB(163, 163, 163))
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(178, 178, 188))
                     }
                 })
 
@@ -3872,21 +3956,59 @@ local Library = {
             Items["Outline"]:OnHover(OnHoverEnter, OnHoverLeave)
             Items["Text"]:OnHover(OnHoverEnter, OnHoverLeave)
 
-            function Toggle:Set(Bool)
-                Toggle.Value = Bool 
+            local function RefreshToggleVisual()
+                local Bool = Toggle.Value
+                local GlowOn = Library.GlowEnabled
 
-                if Bool then 
-                    Items["AccentFill"]:Tween({BackgroundTransparency = 0}, FadeInfo)
-                    Items["Glow"]:Tween({ImageTransparency = Library.GlowEnabled and GLOW_TRANSPARENCY or 1}, FadeInfo)
+                if Bool then
+                    if GlowOn then
+                        -- เปิด Glow: ลบกรอบดำนอก/ในออก แทนด้วย AccentFill เต็มกล่อง + GlowRing สีเข้ากับ Glow
+                        Items["Outline"]:Tween({BackgroundTransparency = 1}, FadeInfo)
+                        Items["Inline"]:Tween({BackgroundTransparency = 1}, FadeInfo)
+                        Items["Indicator"]:Tween({BackgroundTransparency = 1}, FadeInfo)
+                        Items["AccentFill"]:Tween({
+                            BackgroundTransparency = 0,
+                            Position = UDim2.new(0, 0, 0, 0),
+                            Size = UDim2.new(1, 0, 1, 0)
+                        }, FadeInfo)
+                        Items["GlowRing"]:Tween({Transparency = 0.38}, FadeInfo)
+                        Items["Glow"]:Tween({ImageTransparency = GLOW_TRANSPARENCY}, FadeInfo)
+                    else
+                        -- ปิด Glow: กลับมาใช้กรอบ Outline ปกติ
+                        Items["Outline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
+                        Items["Inline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
+                        Items["Indicator"]:Tween({BackgroundTransparency = 0}, FadeInfo)
+                        Items["AccentFill"]:Tween({
+                            BackgroundTransparency = 0,
+                            Position = UDim2.new(0, 2, 0, 2),
+                            Size = UDim2.new(1, -4, 1, -4)
+                        }, FadeInfo)
+                        Items["GlowRing"]:Tween({Transparency = 1}, FadeInfo)
+                        Items["Glow"]:Tween({ImageTransparency = 1}, FadeInfo)
+                    end
                     Items["Text"]:ChangeItemTheme({TextColor3 = Toggle.Risky and 'Risky' or 'Text'})
                     Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Text"]}, FadeInfo)
                 else
-                    Items["AccentFill"]:Tween({BackgroundTransparency = 1}, FadeInfo)
+                    Items["Outline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
+                    Items["Inline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
+                    Items["Indicator"]:Tween({BackgroundTransparency = 0, BackgroundColor3 = Library.Theme["Element 2"]}, FadeInfo)
+                    Items["AccentFill"]:Tween({
+                        BackgroundTransparency = 1,
+                        Position = UDim2.new(0, 2, 0, 2),
+                        Size = UDim2.new(1, -4, 1, -4)
+                    }, FadeInfo)
+                    Items["GlowRing"]:Tween({Transparency = 1}, FadeInfo)
                     Items["Glow"]:Tween({ImageTransparency = 1}, FadeInfo)
-                    Items["Indicator"]:Tween({BackgroundColor3 = Library.Theme["Element 2"]}, FadeInfo)
                     Items["Text"]:ChangeItemTheme({TextColor3 = Toggle.Risky and 'Risky' or 'Inactive Text'})
                     Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Inactive Text"]}, FadeInfo)
                 end
+            end
+
+            table.insert(Library.ToggleUpdaters, RefreshToggleVisual)
+
+            function Toggle:Set(Bool)
+                Toggle.Value = Bool 
+                RefreshToggleVisual()
 
                 Flags[Toggle.Flag] = Bool
                 Library:SafeCall(Toggle.Callback, Bool)
@@ -3920,7 +4042,7 @@ local Library = {
                     Section = Toggle.Section,
                 }
 
-                local NewColorpicker, ColorpickerItems = Library:CreateColorpicker({
+                local NewColorpicker = Library:CreateColorpicker({
                     Parent = Items["Colorpickers"],
                     Page = Colorpicker.Page,
                     Section = Colorpicker.Section,
@@ -3929,11 +4051,6 @@ local Library = {
                     Callback = Colorpicker.Callback,
                     Alpha = Colorpicker.Alpha
                 })
-
-                ColorpickerItems["ColorpickerButton"].Instance.ZIndex = 3
-                ColorpickerItems["ButtonChecker"].Instance.ZIndex = 4
-                ColorpickerItems["ColorpickerFill"].Instance.ZIndex = 5
-                ColorpickerItems["Glow"].Instance.ZIndex = 2
 
                 return NewColorpicker
             end
@@ -4018,8 +4135,8 @@ local Library = {
                     AddCorner(SItems["Window"], CORNER.Popup)
                     AddStroke(SItems["Window"], "Outline", 1)
 
-                    SItems["OuterGlow"] = CreateGlow(SItems["Window"].Instance, Library.Theme["Accent"], true, 22, SettingsZIndex - 1, 0.72)
-                    Library:RegisterGlow(SItems["OuterGlow"], nil, 0.72)
+                    -- เปลี่ยนจาก OuterGlow เป็น Shadow
+                    SItems["Shadow"] = CreateShadow(SItems["Window"].Instance, CORNER.Popup, SettingsZIndex - 1)
 
                     SItems["Liner"] = Library:Create("Frame", {
                         Name = "\0",
@@ -5640,7 +5757,7 @@ local Library = {
                     Section = Label.Section,
                 }
 
-                local NewColorpicker, ColorpickerItems = Library:CreateColorpicker({
+                local NewColorpicker = Library:CreateColorpicker({
                     Parent = Items["SubElements"],
                     Page = Colorpicker.Page,
                     Section = Colorpicker.Section,
