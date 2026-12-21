@@ -121,7 +121,6 @@ do
                     Name = "Kill Aura",
                     Flag = "KillAura",
                     Default = false,
-                    Risky = true,
                     Callback = function(v)
                         print("KillAura (Risky):", v)
                     end
@@ -151,6 +150,7 @@ do
 
                 LeftSection:Button({
                     Name = "Execute",
+                    Risky = true,
                     Callback = function()
                         print("Clicked")
                         Library:Notification("Executed action", 3, Library.Theme.Accent)
