@@ -1,4 +1,4 @@
-local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xqmt/juanitahaxx/refs/heads/main/library.lua"))()
+local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/xqmt/juanitahaxx/refs/heads/main/Testing.lua"))()
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
