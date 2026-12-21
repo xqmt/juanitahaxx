@@ -118,6 +118,8 @@ local Library = {
     RightImageX = 90,
     RightImageY = 45,
     RightImageSize = 220,
+    TitleAnimationEnabled = true,
+    TitleAnimationMode = "Default",
     BackdropHolder = nil,
     BackdropFrame = nil,
     BlurEffect = nil,
@@ -3505,7 +3507,7 @@ local Library = {
                 end
             end)
 
-            -- Smooth Title Animation (เฉลี่ย dt + Lerp ต่อตัวอักษร)
+            -- Smooth Title Animation (รองรับ Default Wave และ Type Delete)
             local BarHeight = 32
             local TitleHolder = Library:Create("Frame", {
                 Name = "\0",
@@ -3553,20 +3555,81 @@ local Library = {
                 }
             end
 
+            -- ตัวแปรสำหรับโหมด Type Delete
+            local TypeTimer = 0
+            local TypeIndex = #Window.Name
+            local TypeState = "typing" -- "typing", "hold_full", "deleting", "hold_empty"
+            local TypeSpeed = 0.11
+            local DeleteSpeed = 0.06
+            local HoldFullTime = 1.2
+            local HoldEmptyTime = 0.45
+
             Library:Connect(RunService.RenderStepped, function(dt)
                 if not Window.IsOpen then return end
 
                 local ClampedDt = math.min(dt, 0.05)
                 SmoothDt += (ClampedDt - SmoothDt) * 0.15
-                WavePhase += SmoothDt * WaveSpeed
-
                 local Alpha = 1 - math.exp(-FollowSpeed * ClampedDt)
 
-                for Index = 1, #Letters do 
-                    local Data = Letters[Index]
-                    local TargetY = BaseYScale + (math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale)
-                    Data.CurrentY += (TargetY - Data.CurrentY) * Alpha
-                    Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
+                if not Library.TitleAnimationEnabled then
+                    for Index = 1, #Letters do
+                        local Data = Letters[Index]
+                        Data.CurrentY += (BaseYScale - Data.CurrentY) * Alpha
+                        Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
+                        Data.Inst.Visible = true
+                    end
+                    return
+                end
+
+                if Library.TitleAnimationMode == "Type Delete" then
+                    TypeTimer += ClampedDt
+
+                    if TypeState == "typing" then
+                        if TypeTimer >= TypeSpeed then
+                            TypeTimer = 0
+                            TypeIndex += 1
+                            if TypeIndex >= #Letters then
+                                TypeIndex = #Letters
+                                TypeState = "hold_full"
+                            end
+                        end
+                    elseif TypeState == "hold_full" then
+                        if TypeTimer >= HoldFullTime then
+                            TypeTimer = 0
+                            TypeState = "deleting"
+                        end
+                    elseif TypeState == "deleting" then
+                        if TypeTimer >= DeleteSpeed then
+                            TypeTimer = 0
+                            TypeIndex -= 1
+                            if TypeIndex <= 0 then
+                                TypeIndex = 0
+                                TypeState = "hold_empty"
+                            end
+                        end
+                    elseif TypeState == "hold_empty" then
+                        if TypeTimer >= HoldEmptyTime then
+                            TypeTimer = 0
+                            TypeState = "typing"
+                        end
+                    end
+
+                    for Index = 1, #Letters do
+                        local Data = Letters[Index]
+                        Data.CurrentY += (BaseYScale - Data.CurrentY) * Alpha
+                        Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
+                        Data.Inst.Visible = (Index <= TypeIndex)
+                    end
+                else
+                    WavePhase += SmoothDt * WaveSpeed
+
+                    for Index = 1, #Letters do 
+                        local Data = Letters[Index]
+                        local TargetY = BaseYScale + (math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale)
+                        Data.CurrentY += (TargetY - Data.CurrentY) * Alpha
+                        Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
+                        Data.Inst.Visible = true
+                    end
                 end
             end)
 
@@ -4505,6 +4568,19 @@ local Library = {
                     return NewTextbox
                 end
 
+                function Settings:Dropdown(Params)
+                    Params = Params or { }
+                    Params.Parent = SItems["Content"]
+                    local NewDropdown = Library.Dropdown(SettingsProxy, Params)
+                    if NewDropdown and NewDropdown.Items and NewDropdown.Items["Dropdown"] then
+                        ElevateZIndex(NewDropdown.Items["Dropdown"].Instance, SettingsZIndex + 1)
+                    end
+                    if NewDropdown then
+                        table.insert(Settings.ChildPopups, NewDropdown)
+                    end
+                    return NewDropdown
+                end
+
                 function Settings:Colorpicker(Params)
                     Params = Params or { }
                     local RowLabel = Library.Label(SettingsProxy, {
@@ -4568,6 +4644,9 @@ local Library = {
                                     return
                                 end
                                 if Child.Items["KeybindWindow"] and Child.Items["KeybindWindow"]:IsMouseOverFrame(Input.Position) then
+                                    return
+                                end
+                                if Child.Items["OptionHolder"] and Child.Items["OptionHolder"]:IsMouseOverFrame(Input.Position) then
                                     return
                                 end
                             end
@@ -6501,6 +6580,30 @@ local Library = {
                         Suffix = "px",
                         Callback = function(Value)
                             Library:SetRightImageSize(Value)
+                        end
+                    })
+
+                    local TitleAnimToggle = MenuSection:Toggle({
+                        Name = "Title Animation",
+                        Flag = "MenuTitleAnimation",
+                        Default = Library.TitleAnimationEnabled,
+                        Callback = function(Value)
+                            Library.TitleAnimationEnabled = Value
+                        end
+                    })
+
+                    local TitleAnimSettings = TitleAnimToggle:Settings({
+                        Name = "Title Animation Settings",
+                        Width = 220
+                    })
+
+                    TitleAnimSettings:Dropdown({
+                        Name = "Select Animation",
+                        Flag = "MenuTitleAnimationMode",
+                        Items = { "Default", "Type Delete" },
+                        Default = Library.TitleAnimationMode,
+                        Callback = function(Value)
+                            Library.TitleAnimationMode = Value
                         end
                     })
 
