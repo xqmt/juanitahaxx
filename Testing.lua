@@ -56,8 +56,8 @@ local Library = {
         Themes = "/Themes"
     },
 
-    FontSize = 9,
-    FontName = "Smallest Pixel 7",
+    FontSize = 10,
+    FontName = "Inter Bold",
     Fonts = { },
 
     Animation = {
@@ -311,12 +311,14 @@ local Library = {
         })
     end
 
-    -- Shadow helper จาก lib.lua.txt (ใช้เฟรมซ้อนไล่ความโปร่งใส)
-    local function CreateShadow(Parent, Radius, ZIndex)
+    -- Shadow helper จาก lib.lua.txt (ปรับ Step / Rings แยกได้)
+    local function CreateShadow(Parent, Radius, ZIndex, Step, Rings)
         local Target = (type(Parent) == "table" and Parent.Instance) or Parent
         if not Target then return nil end
         local Z = ZIndex or 0
         local R = Radius or CORNER.Popup
+        local RingStep = Step or 2
+        local RingCount = Rings or #SHADOW
 
         local Holder = Library:Create("Frame", {
             Name = "\0",
@@ -328,8 +330,8 @@ local Library = {
             ZIndex = Z
         })
 
-        for i = #SHADOW, 1, -1 do
-            local s = i * 2
+        for i = math.min(RingCount, #SHADOW), 1, -1 do
+            local s = i * RingStep
             local Ring = Library:Create("Frame", {
                 Name = "\0",
                 Parent = Holder.Instance,
@@ -639,7 +641,7 @@ local Library = {
             Url = "https://raw.githubusercontent.com/orelicc/allu-v3/main/assets/fonts/inter_bold.ttf"
         })
 
-        Library.Font = Library.Fonts["Smallest Pixel 7"] or Library.Fonts["Default"]
+        Library.Font = Library.Fonts["Inter Bold"] or Library.Fonts["Default"]
     end
 
     Library.SetFont = function(Self, Name)
@@ -657,7 +659,7 @@ local Library = {
     end
 
     Library.SetFontSize = function(Self, Size)
-        Size = math.clamp(tonumber(Size) or 9, 6, 24)
+        Size = math.clamp(tonumber(Size) or 10, 6, 24)
         Library.FontSize = Size
 
         for _, Obj in Library.TextObjects do
@@ -2631,7 +2633,7 @@ local Library = {
 
                 Items["Watermark"]:MakeDraggable()
 
-                Items["Shadow"] = CreateShadow(Items["Watermark"].Instance, CORNER.Popup, 0)
+                Items["Shadow"] = CreateShadow(Items["Watermark"].Instance, CORNER.Popup, 0, 1, 5)
 
                 -- Topbar gradient ไล่สีจางไปด้านขวา
                 Items["Liner"] = Library:Create("Frame", {
@@ -2815,7 +2817,7 @@ local Library = {
 
                 Items["KeybindList"]:MakeDraggable()
 
-                Items["Shadow"] = CreateShadow(Items["KeybindList"].Instance, CORNER.Popup, 0)
+                Items["Shadow"] = CreateShadow(Items["KeybindList"].Instance, CORNER.Popup, 0, 1, 5)
         
                 Items["Liner"] = Library:Create("Frame", {
                     Parent = Items["KeybindList"].Instance, 
@@ -3050,6 +3052,8 @@ local Library = {
                     BackgroundColor3 = Color
                 })
                 AddCorner(Items["Liner"], CORNER.Tiny)
+
+                Items["LinerGlow"] = CreateGlow(Items["Liner"].Instance, Color, false, 12, 1, GLOW_TRANSPARENCY)
         
                 Items["DurationLiner"] = Library:Create("Frame", {
                     Name = "\0",
@@ -3074,6 +3078,8 @@ local Library = {
                     SavedShadow[Child] = Child.BackgroundTransparency
                 end
             end
+
+            local GlowTargetTrans = Library.GlowEnabled and GLOW_TRANSPARENCY or 1
         
             local FadeNotification = function(Transparency)
                 Items["Notification"]:Tween({BackgroundTransparency = Transparency}, NotifTweenInfo)
@@ -3083,6 +3089,8 @@ local Library = {
                         continue
                     elseif SavedShadow[Value] then
                         Library:Tween({BackgroundTransparency = Transparency >= 1 and 1 or SavedShadow[Value]}, NotifTweenInfo, Value)
+                    elseif Value == Items["LinerGlow"].Instance then
+                        Library:Tween({ImageTransparency = Transparency >= 1 and 1 or GlowTargetTrans}, NotifTweenInfo, Value)
                     elseif Value:IsA("TextLabel") then
                         Library:Tween({TextTransparency = Transparency}, NotifTweenInfo, Value)
                     elseif Value:IsA("Frame") then
@@ -3107,6 +3115,8 @@ local Library = {
             for Index, Value in Items["Notification"].Instance:GetDescendants() do
                 if Value == ShadowHolder then
                     continue
+                elseif Value == Items["LinerGlow"].Instance then
+                    Value.ImageTransparency = 1
                 elseif Value:IsA("TextLabel") then
                     Value.TextTransparency = 1
                 elseif Value:IsA("Frame") then
@@ -3405,7 +3415,7 @@ local Library = {
                 AddCorner(MobileToggle, CORNER.Popup)
                 AddStroke(MobileToggle, "Outline", 1)
 
-                CreateShadow(MobileToggle.Instance, CORNER.Popup, 0)
+                CreateShadow(MobileToggle.Instance, CORNER.Popup, 0, 1, 5)
 
                 local MobileLiner = Library:Create("Frame", {
                     Parent = MobileToggle.Instance,
@@ -6173,7 +6183,7 @@ local Library = {
                             "Inter Medium",
                             "Inter Bold"
                         },
-                        Default = "Smallest Pixel 7",
+                        Default = "Inter Bold",
                         Callback = function(Value)
                             Library:SetFont(Value)
                         end
@@ -6360,8 +6370,8 @@ local Library = {
                     Library:LoadConfig(AutoloadContent)
                 end
 
-                -- Force TextSize 12 -> 9 (หรือค่าที่โหลดจาก config) หลัง UI โหลดเสร็จเพื่อแก้บัค tab
-                local RestoreFontSize = Library.Flags["MenuFontSize"] or Library.FontSize or 9
+                -- Force TextSize 12 -> 10 (หรือค่าที่โหลดจาก config) หลัง UI โหลดเสร็จเพื่อแก้บัค tab
+                local RestoreFontSize = Library.Flags["MenuFontSize"] or Library.FontSize or 10
                 Library:SetFontSize(12)
                 task.wait()
                 RunService.Heartbeat:Wait()
