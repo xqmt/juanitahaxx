@@ -113,6 +113,7 @@ local Library = {
 
     TitleAnimationEnabled = true,
     TitleRainbowPastel = false,
+    TitleAnimationMode = "default",
 
     DarkBackdropEnabled = true,
     BlurBackdropEnabled = true,
@@ -814,6 +815,10 @@ local Library = {
 
     Library.SetTitleRainbowPastel = function(Self, Bool)
         Library.TitleRainbowPastel = Bool
+    end
+
+    Library.SetTitleAnimationMode = function(Self, Mode)
+        Library.TitleAnimationMode = tostring(Mode or "default"):lower()
     end
 
     Library.Exit = function(Self)
@@ -3501,7 +3506,7 @@ local Library = {
                 end
             end)
 
-            -- Smooth Title Animation (รองรับเปิด/ปิด + Rainbow Pastel Text)
+            -- Smooth Title Animation (รองรับ default / type delete + rainbow pastel)
             local BarHeight = 32
             local TitleHolder = Library:Create("Frame", {
                 Name = "\0",
@@ -3524,6 +3529,15 @@ local Library = {
             local SmoothDt = 1 / 60
             local FollowSpeed = 14
             local WasRainbow = false
+
+            -- ตัวแปรสำหรับ type delete
+            local TypeTimer = 0
+            local TypeCount = #Window.Name
+            local TypeState = "wait_full" -- typing / wait_full / deleting / wait_empty
+            local TypeSpeed = 0.09
+            local DeleteSpeed = 0.06
+            local WaitFullTime = 1.4
+            local WaitEmptyTime = 0.35
 
             local Letters = { }
 
@@ -3558,8 +3572,42 @@ local Library = {
                 SmoothDt += (ClampedDt - SmoothDt) * 0.15
                 local Alpha = 1 - math.exp(-FollowSpeed * ClampedDt)
 
-                if Library.TitleAnimationEnabled then
+                local AnimOn = Library.TitleAnimationEnabled
+                local Mode = Library.TitleAnimationMode or "default"
+
+                if AnimOn and Mode == "default" then
                     WavePhase += SmoothDt * WaveSpeed
+                elseif AnimOn and Mode == "type delete" then
+                    TypeTimer += ClampedDt
+                    if TypeState == "typing" then
+                        if TypeTimer >= TypeSpeed then
+                            TypeTimer = 0
+                            TypeCount += 1
+                            if TypeCount >= #Letters then
+                                TypeCount = #Letters
+                                TypeState = "wait_full"
+                            end
+                        end
+                    elseif TypeState == "wait_full" then
+                        if TypeTimer >= WaitFullTime then
+                            TypeTimer = 0
+                            TypeState = "deleting"
+                        end
+                    elseif TypeState == "deleting" then
+                        if TypeTimer >= DeleteSpeed then
+                            TypeTimer = 0
+                            TypeCount -= 1
+                            if TypeCount <= 0 then
+                                TypeCount = 0
+                                TypeState = "wait_empty"
+                            end
+                        end
+                    elseif TypeState == "wait_empty" then
+                        if TypeTimer >= WaitEmptyTime then
+                            TypeTimer = 0
+                            TypeState = "typing"
+                        end
+                    end
                 end
 
                 local RainbowOn = Library.TitleRainbowPastel
@@ -3570,9 +3618,16 @@ local Library = {
                 for Index = 1, #Letters do 
                     local Data = Letters[Index]
                     local TargetY = BaseYScale
-                    if Library.TitleAnimationEnabled then
+
+                    if AnimOn and Mode == "default" then
                         TargetY = BaseYScale + (math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale)
+                        Data.Inst.TextTransparency = 0
+                    elseif AnimOn and Mode == "type delete" then
+                        Data.Inst.TextTransparency = (Index <= TypeCount) and 0 or 1
+                    else
+                        Data.Inst.TextTransparency = 0
                     end
+
                     Data.CurrentY += (TargetY - Data.CurrentY) * Alpha
                     Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
 
@@ -4563,6 +4618,19 @@ local Library = {
                     return NewKB
                 end
 
+                function Settings:Dropdown(Params)
+                    Params = Params or { }
+                    Params.Parent = SItems["Content"]
+                    local NewDropdown = Library.Dropdown(SettingsProxy, Params)
+                    if NewDropdown and NewDropdown.Items and NewDropdown.Items["Dropdown"] then
+                        ElevateZIndex(NewDropdown.Items["Dropdown"].Instance, SettingsZIndex + 1)
+                    end
+                    if NewDropdown then
+                        table.insert(Settings.ChildPopups, NewDropdown)
+                    end
+                    return NewDropdown
+                end
+
                 SItems["Button"]:Connect("MouseButton1Down", function()
                     if Library.IsSliding then return end
                     Settings:SetOpen(not Settings.IsOpen)
@@ -4582,6 +4650,9 @@ local Library = {
                                     return
                                 end
                                 if Child.Items["KeybindWindow"] and Child.Items["KeybindWindow"]:IsMouseOverFrame(Input.Position) then
+                                    return
+                                end
+                                if Child.Items["OptionHolder"] and Child.Items["OptionHolder"]:IsMouseOverFrame(Input.Position) then
                                     return
                                 end
                             end
@@ -6488,7 +6559,7 @@ local Library = {
                         end
                     })
 
-                    MenuSection:Toggle({
+                    local TitleAnimToggle = MenuSection:Toggle({
                         Name = "Title Animation",
                         Flag = "MenuTitleAnimation",
                         Default = true,
@@ -6497,12 +6568,27 @@ local Library = {
                         end
                     })
 
-                    MenuSection:Toggle({
-                        Name = "Rainbow Pastel Text",
+                    local TitleAnimSettings = TitleAnimToggle:Settings({
+                        Name = "Title Animation Settings",
+                        Width = 220
+                    })
+
+                    TitleAnimSettings:Toggle({
+                        Name = "rainbow pastel",
                         Flag = "MenuTitleRainbowPastel",
                         Default = false,
                         Callback = function(Value)
                             Library:SetTitleRainbowPastel(Value)
+                        end
+                    })
+
+                    TitleAnimSettings:Dropdown({
+                        Name = "animation",
+                        Flag = "MenuTitleAnimationMode",
+                        Items = { "default", "type delete" },
+                        Default = "default",
+                        Callback = function(Value)
+                            Library:SetTitleAnimationMode(Value)
                         end
                     })
 
