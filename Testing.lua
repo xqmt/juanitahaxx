@@ -26,7 +26,6 @@ local Mouse = cloneref(LocalPlayer:GetMouse())
 
 -- ปรับ Glow ให้สว่างขึ้นในที่มืด
 local GLOW_TRANSPARENCY = 0.52
-local TOPBAR_GLOW_TRANSPARENCY = 0.42
 local BACKDROP_TRANSPARENCY = 0.55
 local BACKDROP_BLUR_SIZE = 10
 
@@ -1635,7 +1634,6 @@ local Library = {
                     }
                 })
 
-                -- แก้ ZIndex เป็น 2 เพื่อไม่ให้โดน Section/Inline บังในโหมด Global
                 Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 16, 2, GLOW_TRANSPARENCY)
                 Library:RegisterGlow(Items["Glow"], nil, GLOW_TRANSPARENCY)
 
@@ -1658,7 +1656,6 @@ local Library = {
                 AddCorner(Items["ColorpickerWindow"], CORNER.Popup)
                 AddStroke(Items["ColorpickerWindow"], "Outline", 1)
 
-                -- เปลี่ยนจาก WindowGlow เป็น Shadow
                 Items["WindowShadow"] = CreateShadow(Items["ColorpickerWindow"].Instance, CORNER.Popup, Library.ZIndexOrder.ColorpickerWindow - 1)
                 
                 Items["CurrentColor"] = Library:Create("Frame", {
@@ -2211,6 +2208,7 @@ local Library = {
                     PaddingLeft = UDim.new(0, 6)
                 })             
                 
+                -- แก้บัคยืดยาว: เอา AutomaticSize ออกจาก KeybindWindow ที่มี Shadow
                 Items["KeybindWindow"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
@@ -2225,18 +2223,27 @@ local Library = {
                     Position = UDim2.new(0.5749104022979736, 0, 0.8196721076965332, 0),
                     BorderSizePixel = 0,
                     ZIndex = Library.ZIndexOrder.KeybindWindow,
-                    AutomaticSize = Enum.AutomaticSize.Y,
+                    AutomaticSize = Enum.AutomaticSize.None,
                     BackgroundColor3 = Library.Theme["Background"]
                 }):AddToTheme({BackgroundColor3 = 'Background'})
                 AddCorner(Items["KeybindWindow"], CORNER.Popup)
                 AddStroke(Items["KeybindWindow"], "Outline", 1)
 
-                -- เปลี่ยนจาก WindowGlow เป็น Shadow
                 Items["WindowShadow"] = CreateShadow(Items["KeybindWindow"].Instance, CORNER.Popup, Library.ZIndexOrder.KeybindWindow - 1)
+
+                Items["KeybindContent"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["KeybindWindow"].Instance,
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    ZIndex = Library.ZIndexOrder.KeybindWindow,
+                    AutomaticSize = Enum.AutomaticSize.Y
+                })
                 
                 Library:Create("UIPadding", {
                     Name = "\0",
-                    Parent = Items["KeybindWindow"].Instance,
+                    Parent = Items["KeybindContent"].Instance,
                     PaddingTop = UDim.new(0, 8),
                     PaddingBottom = UDim.new(0, 8),
                     PaddingRight = UDim.new(0, 8),
@@ -2245,9 +2252,17 @@ local Library = {
 
                 Library:Create("UIListLayout", {
                     Name = "\0",
-                    Parent = Items["KeybindWindow"].Instance,
+                    Parent = Items["KeybindContent"].Instance,
                     Padding = UDim.new(0, 8)
-                })                
+                })
+
+                local function SyncKeybindSize()
+                    local Scale = Library:GetScreenScale()
+                    local H = math.ceil(Items["KeybindContent"].Instance.AbsoluteSize.Y / (Scale > 0 and Scale or 1))
+                    Items["KeybindWindow"].Instance.Size = UDim2.new(0, 200, 0, H)
+                end
+                Library:Connect(Items["KeybindContent"].Instance:GetPropertyChangedSignal("AbsoluteSize"), SyncKeybindSize)
+                task.defer(SyncKeybindSize)
                 
                 Keybind.Items = Items
             end
@@ -2318,7 +2333,7 @@ local Library = {
             local ModeDropdown = Library:Dropdown({
                 Name = "Mode",
                 Flag = Keybind.Flag .. "ModeDropdown",
-                Parent = Items["KeybindWindow"],
+                Parent = Items["KeybindContent"],
                 Items = { "Toggle", "Hold", "Always" },
                 Default = "Toggle",
                 Callback = function(Value)
@@ -2336,7 +2351,7 @@ local Library = {
             local ShowInKeybindsList = Library:Toggle({
                 Name = "Show in keybinds list",
                 Flag = Keybind.Flag .. "ShowInKeybindsList",
-                Parent = Items["KeybindWindow"],
+                Parent = Items["KeybindContent"],
                 Default = true,
                 Callback = function(Value)
                     if KeybindObject then 
@@ -2599,6 +2614,7 @@ local Library = {
             }
 
             local Items = { } do 
+                -- แก้บัคยืดยาว: เอา AutomaticSize ออกจากกรอบนอกที่มี Shadow
                 Items["Watermark"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Library.Holder.Instance,
@@ -2607,7 +2623,7 @@ local Library = {
                     Size = UDim2.new(0, 0, 0, 38),
                     BorderSizePixel = 0,
                     ZIndex = 1,
-                    AutomaticSize = Enum.AutomaticSize.X,
+                    AutomaticSize = Enum.AutomaticSize.None,
                     BackgroundColor3 = Library.Theme["Background"]
                 }):AddToTheme({BackgroundColor3 = 'Background'})
                 AddCorner(Items["Watermark"], CORNER.Popup)
@@ -2615,10 +2631,9 @@ local Library = {
 
                 Items["Watermark"]:MakeDraggable()
 
-                -- เปลี่ยนจาก OuterGlow เป็น Shadow
                 Items["Shadow"] = CreateShadow(Items["Watermark"].Instance, CORNER.Popup, 0)
 
-                -- Topbar gradient ไล่สีจางไปด้านขวา (ไม่โดน UIPadding ดันทับ Inline แล้ว)
+                -- Topbar gradient ไล่สีจางไปด้านขวา
                 Items["Liner"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Watermark"].Instance,
@@ -2643,6 +2658,14 @@ local Library = {
                     ZIndex = 2,
                     AutomaticSize = Enum.AutomaticSize.X
                 })
+
+                local function SyncWatermarkSize()
+                    local Scale = Library:GetScreenScale()
+                    local W = math.ceil(Items["ContentWrap"].Instance.AbsoluteSize.X / (Scale > 0 and Scale or 1))
+                    Items["Watermark"].Instance.Size = UDim2.new(0, W, 0, 38)
+                end
+                Library:Connect(Items["ContentWrap"].Instance:GetPropertyChangedSignal("AbsoluteSize"), SyncWatermarkSize)
+                task.defer(SyncWatermarkSize)
 
                 Library:Create("UIPadding", {
                     Name = "\0",
@@ -2792,7 +2815,6 @@ local Library = {
 
                 Items["KeybindList"]:MakeDraggable()
 
-                -- เปลี่ยนจาก OuterGlow เป็น Shadow
                 Items["Shadow"] = CreateShadow(Items["KeybindList"].Instance, CORNER.Popup, 0)
         
                 Items["Liner"] = Library:Create("Frame", {
@@ -2978,6 +3000,7 @@ local Library = {
             end
         
             local Items = {} do
+                -- แก้บัคยืดยาว: เอา AutomaticSize ออกจาก Notification ที่มี Shadow
                 Items["Notification"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Library.NotifHolder.Instance,
@@ -2987,13 +3010,12 @@ local Library = {
                     BorderSizePixel = 0,
                     ClipsDescendants = false,
                     ZIndex = 1,
-                    AutomaticSize = Enum.AutomaticSize.X,
+                    AutomaticSize = Enum.AutomaticSize.None,
                     BackgroundColor3 = Library.Theme["Inline"]
                 }):AddToTheme({BackgroundColor3 = "Inline"})
                 AddCorner(Items["Notification"], CORNER.Section)
                 AddStroke(Items["Notification"], "Outline", 1)
 
-                -- เปลี่ยนจาก Glow เป็น Shadow
                 Items["Shadow"] = CreateShadow(Items["Notification"].Instance, CORNER.Section, 0)
         
                 Library:Create("UIPadding", {
@@ -3073,12 +3095,13 @@ local Library = {
         
             table.insert(Library.Notifications, 1, Notification)
             task.wait()
-        
-            local Width = Items["Notification"].Instance.AbsoluteSize.X
-            local Height = Items["Notification"].Instance.AbsoluteSize.Y
+
+            local Scale = Library:GetScreenScale()
+            local TextW = Items["Text"].Instance.TextBounds.X / (Scale > 0 and Scale or 1)
+            local Width = math.ceil(TextW + 26)
+            local Height = 28
         
             Items["Notification"].Instance.Size = UDim2.new(0, Width, 0, Height)
-            Items["Notification"].Instance.AutomaticSize = Enum.AutomaticSize.None
             Items["Notification"].Instance.BackgroundTransparency = 1
         
             for Index, Value in Items["Notification"].Instance:GetDescendants() do
@@ -3161,7 +3184,6 @@ local Library = {
                 AddCorner(Items["Outline"], CORNER.Window)
                 AddStroke(Items["Outline"], "Outline", 1)
 
-                -- เปลี่ยน Mainframe จาก WindowGlow เป็น Shadow
                 Items["WindowShadow"] = CreateShadow(Items["Outline"].Instance, CORNER.Window, 0)
 
                 Items["Outline"]:MakeDraggable()
@@ -3191,7 +3213,7 @@ local Library = {
                 AddCorner(Items["TopbarBg"], CORNER.Window)
                 AddRightFadeGradient(Items["TopbarBg"], 0.1, 0.55, 1)
 
-                -- Topbar Accent Liner (Gradient ไล่สีด้านขวา)
+                -- Topbar Accent Liner (Gradient ไล่สีด้านขวา - ลบ Glow ออกแล้ว)
                 Items["Liner"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Background"].Instance,
@@ -3202,9 +3224,6 @@ local Library = {
                     BackgroundColor3 = Library.Theme["Accent"]
                 }):AddToTheme({BackgroundColor3 = 'Accent'})
                 AddRightFadeGradient(Items["Liner"], 0, 0.22, 0.96)
-                
-                Items["Glow"] = CreateGlow(Items["Liner"].Instance, Library.Theme["Accent"], true, 16, 1, TOPBAR_GLOW_TRANSPARENCY)
-                Library:RegisterGlow(Items["Glow"], nil, TOPBAR_GLOW_TRANSPARENCY)
                 
                 Items["Pages"] = Library:Create("Frame", {
                     Name = "\0",
@@ -3386,7 +3405,6 @@ local Library = {
                 AddCorner(MobileToggle, CORNER.Popup)
                 AddStroke(MobileToggle, "Outline", 1)
 
-                -- เปลี่ยนจาก MobileGlow เป็น Shadow
                 CreateShadow(MobileToggle.Instance, CORNER.Popup, 0)
 
                 local MobileLiner = Library:Create("Frame", {
@@ -3828,7 +3846,6 @@ local Library = {
                     }
                 })
 
-                -- AccentFill อยู่ที่ Outline เพื่อให้ขยายเต็มกล่องได้เมื่อเปิด Glow (ไร้ขอบดำตัดกับแสง)
                 Items["AccentFill"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Outline"].Instance,
@@ -3841,7 +3858,6 @@ local Library = {
                 }):AddToTheme({BackgroundColor3 = Toggle.Risky and 'Risky' or 'Accent'})
                 AddCorner(Items["AccentFill"], CORNER.Toggle)
 
-                -- Stroke สี Accent/Risky แบบนุ่มๆ แทนขอบดำเมื่อเปิด Glow
                 Items["GlowRing"] = AddStroke(Items["AccentFill"], Toggle.Risky and "Risky" or "Accent", 1, 1)
 
                 Library:Create("UIGradient", {
@@ -3962,7 +3978,6 @@ local Library = {
 
                 if Bool then
                     if GlowOn then
-                        -- เปิด Glow: ลบกรอบดำนอก/ในออก แทนด้วย AccentFill เต็มกล่อง + GlowRing สีเข้ากับ Glow
                         Items["Outline"]:Tween({BackgroundTransparency = 1}, FadeInfo)
                         Items["Inline"]:Tween({BackgroundTransparency = 1}, FadeInfo)
                         Items["Indicator"]:Tween({BackgroundTransparency = 1}, FadeInfo)
@@ -3974,7 +3989,6 @@ local Library = {
                         Items["GlowRing"]:Tween({Transparency = 0.38}, FadeInfo)
                         Items["Glow"]:Tween({ImageTransparency = GLOW_TRANSPARENCY}, FadeInfo)
                     else
-                        -- ปิด Glow: กลับมาใช้กรอบ Outline ปกติ
                         Items["Outline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
                         Items["Inline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
                         Items["Indicator"]:Tween({BackgroundTransparency = 0}, FadeInfo)
@@ -4115,6 +4129,7 @@ local Library = {
                         LayoutOrder = 99
                     }):AddToTheme({ ImageColor3 = "Inactive Text" })
 
+                    -- แก้บัคยืดยาว: เอา AutomaticSize ออกจาก Window ที่มี Shadow
                     SItems["Window"] = Library:Create("TextButton", {
                         Name = "\0",
                         FontFace = Library.Font,
@@ -4129,15 +4144,15 @@ local Library = {
                         Size = UDim2.new(0, Settings.Width, 0, 0),
                         BorderSizePixel = 0,
                         ZIndex = SettingsZIndex,
-                        AutomaticSize = Enum.AutomaticSize.Y,
+                        AutomaticSize = Enum.AutomaticSize.None,
                         BackgroundColor3 = Library.Theme["Background"]
                     }):AddToTheme({ BackgroundColor3 = "Background" })
                     AddCorner(SItems["Window"], CORNER.Popup)
                     AddStroke(SItems["Window"], "Outline", 1)
 
-                    -- เปลี่ยนจาก OuterGlow เป็น Shadow
                     SItems["Shadow"] = CreateShadow(SItems["Window"].Instance, CORNER.Popup, SettingsZIndex - 1)
 
+                    -- Topbar liner (ลบ Glow ออกแล้ว)
                     SItems["Liner"] = Library:Create("Frame", {
                         Name = "\0",
                         Parent = SItems["Window"].Instance,
@@ -4149,9 +4164,6 @@ local Library = {
                     }):AddToTheme({ BackgroundColor3 = "Accent" })
                     AddCorner(SItems["Liner"], CORNER.Tiny)
                     AddRightFadeGradient(SItems["Liner"], 0, 0.25, 0.94)
-
-                    SItems["Glow"] = CreateGlow(SItems["Liner"].Instance, Library.Theme["Accent"], true, 16, SettingsZIndex, TOPBAR_GLOW_TRANSPARENCY)
-                    Library:RegisterGlow(SItems["Glow"], nil, TOPBAR_GLOW_TRANSPARENCY)
 
                     SItems["Inline"] = Library:Create("Frame", {
                         Name = "\0",
@@ -4166,11 +4178,13 @@ local Library = {
                     AddCorner(SItems["Inline"], CORNER.Section)
                     AddStroke(SItems["Inline"], "Outline", 1, 0.4)
 
-                    Library:Create("UIPadding", {
-                        Name = "\0",
-                        Parent = SItems["Window"].Instance,
-                        PaddingBottom = UDim.new(0, 6)
-                    })
+                    local function SyncSettingsSize()
+                        local Scale = Library:GetScreenScale()
+                        local H = math.ceil(SItems["Inline"].Instance.AbsoluteSize.Y / (Scale > 0 and Scale or 1)) + 14
+                        SItems["Window"].Instance.Size = UDim2.new(0, Settings.Width, 0, H)
+                    end
+                    Library:Connect(SItems["Inline"].Instance:GetPropertyChangedSignal("AbsoluteSize"), SyncSettingsSize)
+                    task.defer(SyncSettingsSize)
 
                     SItems["Content"] = Library:Create("Frame", {
                         Name = "\0",
@@ -4487,7 +4501,6 @@ local Library = {
                 Items["Stroke"]:Tween({Color = Library.Theme["Outline"]})
             end)
 
-            -- Smooth Text Fade Helper สำหรับปุ่ม Risky
             local TextFadeToken = 0
             local TextFadeTween = nil
             local RiskyFadeInfo = TweenInfo.new(0.14, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
@@ -4624,7 +4637,6 @@ local Library = {
                     AutomaticSize = Enum.AutomaticSize.XY
                 }):AddToTheme({TextColor3 = 'Text'})
                 
-                -- Slider คงรูปแบบเดิม แต่เพิ่ม UICorner นิดๆ (3px) รับกับ Glow
                 Items["RealSliderOutline"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
@@ -4723,7 +4735,6 @@ local Library = {
                 Items["RealSlider"]:Tween({BackgroundColor3 = Library.Theme.Element}, SliderInfo)
             end)
 
-            -- Smooth Lerp State
             local TargetPercent = 0
             local DisplayPercent = 0
             local LerpSpeed = 16
