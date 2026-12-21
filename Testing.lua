@@ -380,105 +380,6 @@ local Library = {
         return Glow
     end
 
-    -- Helper สร้าง Custom Glowing Scrollbar ใช้ร่วมกันทุก ScrollingFrame ใน UI
-    local function AttachGlowingScrollbar(ScrollObj, ParentObj, BaseZ, RightOffset, TopOffset, BottomOffset)
-        local Scroll = (type(ScrollObj) == "table" and ScrollObj.Instance) or ScrollObj
-        local Parent = (type(ParentObj) == "table" and ParentObj.Instance) or ParentObj
-        if not Scroll or not Parent then return nil end
-
-        Scroll.ScrollBarThickness = 0
-        Scroll.ScrollBarImageTransparency = 1
-
-        local Z = BaseZ or (Scroll.ZIndex + 2)
-        local ROff = RightOffset or -4
-        local TOff = TopOffset or 8
-        local BOff = BottomOffset or 16
-
-        local Track = Library:Create("Frame", {
-            Name = "\0",
-            Parent = Parent,
-            AnchorPoint = Vector2.new(1, 0),
-            Position = UDim2.new(1, ROff, 0, TOff),
-            Size = UDim2.new(0, IsMobile and 4 or 3, 1, -BOff),
-            BackgroundColor3 = Library.Theme["Element"],
-            BackgroundTransparency = 0.65,
-            BorderSizePixel = 0,
-            ClipsDescendants = false,
-            Visible = false,
-            ZIndex = Z
-        }):AddToTheme({ BackgroundColor3 = "Element" })
-        AddCorner(Track, CORNER.Tiny)
-
-        local Thumb = Library:Create("Frame", {
-            Name = "\0",
-            Parent = Track.Instance,
-            Position = UDim2.new(0, 0, 0, 0),
-            Size = UDim2.new(1, 0, 0.4, 0),
-            BackgroundColor3 = Library.Theme["Accent"],
-            BorderSizePixel = 0,
-            ClipsDescendants = false,
-            ZIndex = Z + 2
-        }):AddToTheme({ BackgroundColor3 = "Accent" })
-        AddCorner(Thumb, CORNER.Tiny)
-
-        local OuterGlow = CreateGlow(Thumb.Instance, Library.Theme["Accent"], true, 14, Z, 0.32)
-        Library:RegisterGlow(OuterGlow, function()
-            return Track.Instance.Visible and Parent.Visible
-        end, 0.32)
-
-        local CoreGlow = CreateGlow(Thumb.Instance, Library.Theme["Accent"], true, 5, Z + 1, 0.18)
-        Library:RegisterGlow(CoreGlow, function()
-            return Track.Instance.Visible and Parent.Visible
-        end, 0.18)
-
-        local ForceShow = nil
-
-        local function Update()
-            if not Scroll.Parent or not Parent.Parent then return end
-            local CanvasH = Scroll.AbsoluteCanvasSize.Y
-            local WindowH = Scroll.AbsoluteWindowSize.Y
-            local Overflow = CanvasH - WindowH
-
-            local ShouldShow
-            if ForceShow ~= nil then
-                ShouldShow = ForceShow
-            else
-                ShouldShow = Overflow > 2
-            end
-
-            Track.Instance.Visible = ShouldShow
-
-            if ShouldShow and CanvasH > 0 and Overflow > 0 then
-                local Ratio = math.clamp(WindowH / CanvasH, 0.16, 1)
-                local Pos = math.clamp(Scroll.CanvasPosition.Y / Overflow, 0, 1)
-                Thumb.Instance.Size = UDim2.new(1, 0, Ratio, 0)
-                Thumb.Instance.Position = UDim2.new(0, 0, Pos * (1 - Ratio), 0)
-            elseif ShouldShow then
-                Thumb.Instance.Size = UDim2.new(1, 0, 0.45, 0)
-                Thumb.Instance.Position = UDim2.new(0, 0, 0, 0)
-            end
-        end
-
-        Library:Connect(Scroll:GetPropertyChangedSignal("CanvasPosition"), Update)
-        Library:Connect(Scroll:GetPropertyChangedSignal("AbsoluteCanvasSize"), Update)
-        Library:Connect(Scroll:GetPropertyChangedSignal("AbsoluteWindowSize"), Update)
-        Library:Connect(Parent:GetPropertyChangedSignal("Visible"), Update)
-
-        task.defer(Update)
-
-        return {
-            Track = Track,
-            Thumb = Thumb,
-            OuterGlow = OuterGlow,
-            CoreGlow = CoreGlow,
-            Update = Update,
-            SetForceShow = function(State)
-                ForceShow = State
-                Update()
-            end
-        }
-    end
-
     -- Smooth Fade Controller (จำค่าความโปร่งใสเดิม ป้องกันเด้ง/กะพริบ + ซิงก์ Glow + เช็ก IsActive)
     local function CreateFadeController(Root)
         local Controller = {
@@ -3606,7 +3507,7 @@ local Library = {
                 end
             end)
 
-            -- Smooth Title Animation (รองรับ Default Wave, Type Delete และ Rainbow Pastel)
+            -- Smooth Title Animation (รองรับ Default Wave และ Type Delete)
             local BarHeight = 32
             local TitleHolder = Library:Create("Frame", {
                 Name = "\0",
@@ -3654,7 +3555,7 @@ local Library = {
                 }
             end
 
-            -- ตัวแปรสำหรับโหมด Type Delete / Rainbow Pastel
+            -- ตัวแปรสำหรับโหมด Type Delete
             local TypeTimer = 0
             local TypeIndex = #Window.Name
             local TypeState = "typing" -- "typing", "hold_full", "deleting", "hold_empty"
@@ -3662,7 +3563,6 @@ local Library = {
             local DeleteSpeed = 0.06
             local HoldFullTime = 1.2
             local HoldEmptyTime = 0.45
-            local RainbowHue = 0
 
             Library:Connect(RunService.RenderStepped, function(dt)
                 if not Window.IsOpen then return end
@@ -3676,7 +3576,6 @@ local Library = {
                         local Data = Letters[Index]
                         Data.CurrentY += (BaseYScale - Data.CurrentY) * Alpha
                         Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
-                        Data.Inst.TextColor3 = Library.Theme["Accent"]
                         Data.Inst.Visible = true
                     end
                     return
@@ -3719,22 +3618,7 @@ local Library = {
                         local Data = Letters[Index]
                         Data.CurrentY += (BaseYScale - Data.CurrentY) * Alpha
                         Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
-                        Data.Inst.TextColor3 = Library.Theme["Accent"]
                         Data.Inst.Visible = (Index <= TypeIndex)
-                    end
-                elseif Library.TitleAnimationMode == "Rainbow Pastel" then
-                    WavePhase += SmoothDt * WaveSpeed
-                    RainbowHue = (RainbowHue + ClampedDt * 0.35) % 1
-
-                    for Index = 1, #Letters do
-                        local Data = Letters[Index]
-                        local TargetY = BaseYScale + (math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale)
-                        Data.CurrentY += (TargetY - Data.CurrentY) * Alpha
-                        Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
-                        Data.Inst.Visible = true
-
-                        local LetterHue = (RainbowHue - (Index * 0.06)) % 1
-                        Data.Inst.TextColor3 = Color3.fromHSV(LetterHue, 0.42, 1)
                     end
                 else
                     WavePhase += SmoothDt * WaveSpeed
@@ -3744,7 +3628,6 @@ local Library = {
                         local TargetY = BaseYScale + (math.sin(WavePhase - (Index * WaveSpacing)) * WaveHeightScale)
                         Data.CurrentY += (TargetY - Data.CurrentY) * Alpha
                         Data.Inst.Position = UDim2.new(0, Data.X, Data.CurrentY, 0)
-                        Data.Inst.TextColor3 = Library.Theme["Accent"]
                         Data.Inst.Visible = true
                     end
                 end
@@ -3903,8 +3786,8 @@ local Library = {
                     ScrollBarImageColor3 = Library.Theme["Outline"],
                     Active = true,
                     AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                    ScrollBarThickness = 0,
-                    ScrollBarImageTransparency = 1,
+                    ScrollBarThickness = 2,
+                    ScrollBarImageTransparency = 0.6,
                     BackgroundTransparency = 1,
                     Size = UDim2.new(0, 100, 0, 100),
                     BorderSizePixel = 0,
@@ -3923,7 +3806,7 @@ local Library = {
                     Parent = Items["LeftColumn"].Instance,
                     PaddingTop = UDim.new(0, 12),
                     PaddingBottom = UDim.new(0, 12),
-                    PaddingRight = UDim.new(0, 6),
+                    PaddingRight = UDim.new(0, 4),
                     PaddingLeft = UDim.new(0, 12)
                 })                
 
@@ -3933,8 +3816,8 @@ local Library = {
                     ScrollBarImageColor3 = Library.Theme["Outline"],
                     Active = true,
                     AutomaticCanvasSize = Enum.AutomaticSize.Y,
-                    ScrollBarThickness = 0,
-                    ScrollBarImageTransparency = 1,
+                    ScrollBarThickness = 2,
+                    ScrollBarImageTransparency = 0.6,
                     BackgroundTransparency = 1,
                     Size = UDim2.new(0, 100, 0, 100),
                     BorderSizePixel = 0,
@@ -3956,10 +3839,6 @@ local Library = {
                     PaddingRight = UDim.new(0, 12),
                     PaddingLeft = UDim.new(0, 4)
                 })
-
-                -- เพิ่ม Glow Scrollbar ให้ทั้ง LeftColumn และ RightColumn
-                Items["LeftScrollBar"] = AttachGlowingScrollbar(Items["LeftColumn"], Items["LeftColumn"], 4, -2, 12, 24)
-                Items["RightScrollBar"] = AttachGlowingScrollbar(Items["RightColumn"], Items["RightColumn"], 4, -4, 12, 24)
 
                 Page.ColumnsData[1] = Items["LeftColumn"]
                 Page.ColumnsData[2] = Items["RightColumn"]
@@ -5388,7 +5267,7 @@ local Library = {
                 AddCorner(Items["OptionHolder"], CORNER.Popup)
                 AddStroke(Items["OptionHolder"], "Outline", 1)
 
-                -- แถบเลื่อนสำหรับ Dropdown (ใช้ Custom Glowing Scrollbar กลาง)
+                -- แถบเลื่อนสำหรับ Dropdown (ซ่อน ScrollBar เดิมแล้วใช้ Custom Glowing Thumb แทน)
                 Items["OptionScroll"] = Library:Create("ScrollingFrame", {
                     Name = "\0",
                     Parent = Items["OptionHolder"].Instance,
@@ -5406,7 +5285,76 @@ local Library = {
                     ZIndex = OptionZIndex
                 })
 
-                Items["ScrollBar"] = AttachGlowingScrollbar(Items["OptionScroll"], Items["OptionHolder"], OptionZIndex + 1, -5, 8, 16)
+                -- Custom Glowing Scrollbar Thumb (เพิ่มความสว่าง + Glow 2 ชั้น + ขยับออกจากขอบขวาไม่ให้โดนตัด)
+                Items["ScrollTrack"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["OptionHolder"].Instance,
+                    AnchorPoint = Vector2.new(1, 0),
+                    Position = UDim2.new(1, -5, 0, 8),
+                    Size = UDim2.new(0, IsMobile and 4 or 3, 1, -16),
+                    BackgroundColor3 = Library.Theme["Element"],
+                    BackgroundTransparency = 0.65,
+                    BorderSizePixel = 0,
+                    ClipsDescendants = false,
+                    Visible = false,
+                    ZIndex = OptionZIndex + 1
+                }):AddToTheme({ BackgroundColor3 = "Element" })
+                AddCorner(Items["ScrollTrack"], CORNER.Tiny)
+
+                Items["ScrollThumb"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["ScrollTrack"].Instance,
+                    Position = UDim2.new(0, 0, 0, 0),
+                    Size = UDim2.new(1, 0, 0.4, 0),
+                    BackgroundColor3 = Library.Theme["Accent"],
+                    BorderSizePixel = 0,
+                    ClipsDescendants = false,
+                    ZIndex = OptionZIndex + 3
+                }):AddToTheme({ BackgroundColor3 = "Accent" })
+                AddCorner(Items["ScrollThumb"], CORNER.Tiny)
+
+                -- Glow ชั้นนอก (ฟุ้งกว้าง)
+                Items["ScrollThumbGlow"] = CreateGlow(
+                    Items["ScrollThumb"].Instance,
+                    Library.Theme["Accent"],
+                    true,
+                    14,
+                    OptionZIndex + 1,
+                    0.32
+                )
+                Library:RegisterGlow(Items["ScrollThumbGlow"], function()
+                    return Items["ScrollTrack"].Instance.Visible
+                end, 0.32)
+
+                -- Glow ชั้นใน (แกนสว่างคมชัด)
+                Items["ScrollThumbCoreGlow"] = CreateGlow(
+                    Items["ScrollThumb"].Instance,
+                    Library.Theme["Accent"],
+                    true,
+                    5,
+                    OptionZIndex + 2,
+                    0.18
+                )
+                Library:RegisterGlow(Items["ScrollThumbCoreGlow"], function()
+                    return Items["ScrollTrack"].Instance.Visible
+                end, 0.18)
+
+                local function UpdateDropdownScrollbar()
+                    local Scroll = Items["OptionScroll"].Instance
+                    local CanvasH = Scroll.AbsoluteCanvasSize.Y
+                    local WindowH = Scroll.AbsoluteWindowSize.Y
+                    local Overflow = CanvasH - WindowH
+
+                    if Overflow > 2 then
+                        Items["ScrollTrack"].Instance.Visible = true
+                        local Ratio = math.clamp(WindowH / CanvasH, 0.16, 1)
+                        local Pos = math.clamp(Scroll.CanvasPosition.Y / Overflow, 0, 1)
+                        Items["ScrollThumb"].Instance.Size = UDim2.new(1, 0, Ratio, 0)
+                        Items["ScrollThumb"].Instance.Position = UDim2.new(0, 0, Pos * (1 - Ratio), 0)
+                    else
+                        Items["ScrollTrack"].Instance.Visible = false
+                    end
+                end
 
                 -- ล็อกไม่ให้ Hover ปุ่มอื่นเด้งตอนนิ้วแตะเลื่อน Dropdown
                 local ActiveScrollInput = nil
@@ -5429,6 +5377,7 @@ local Library = {
                 -- กันกรณีเลื่อนด้วย scroll wheel บน PC
                 local ScrollResetToken = 0
                 Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("CanvasPosition"), function()
+                    UpdateDropdownScrollbar()
                     if not ActiveScrollInput then
                         Library.IsScrollingDropdown = true
                         ScrollResetToken += 1
@@ -5440,6 +5389,9 @@ local Library = {
                         end)
                     end
                 end)
+
+                Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("AbsoluteCanvasSize"), UpdateDropdownScrollbar)
+                Library:Connect(Items["OptionScroll"].Instance:GetPropertyChangedSignal("AbsoluteWindowSize"), UpdateDropdownScrollbar)
                 
                 Library:Create("UIPadding", {
                     Name = "\0",
@@ -5458,23 +5410,6 @@ local Library = {
                 })
 
                 Dropdown.Items = Items 
-            end
-
-            local function GetVisibleOptionCount()
-                local Count = 0
-                for _, Opt in Dropdown.Options do
-                    if Opt.Button and Opt.Button.Instance and Opt.Button.Instance.Visible then
-                        Count += 1
-                    end
-                end
-                return Count
-            end
-
-            local function SyncDropdownScrollState()
-                if Items["ScrollBar"] and Items["ScrollBar"].SetForceShow then
-                    local NeedsScroll = GetVisibleOptionCount() > 7
-                    Items["ScrollBar"].SetForceShow(Dropdown.IsOpen and NeedsScroll)
-                end
             end
 
             Items["RealDropdown"]:OnHover(function()
@@ -5544,7 +5479,12 @@ local Library = {
             local MaxDropdownHeight = (7 * 16) + (6 * 6) + 16 -- 164px (~7 รายการก่อนเริ่มเลื่อน)
 
             local function GetDropdownTargetHeight()
-                local Count = GetVisibleOptionCount()
+                local Count = 0
+                for _, Opt in Dropdown.Options do
+                    if Opt.Button and Opt.Button.Instance and Opt.Button.Instance.Visible then
+                        Count += 1
+                    end
+                end
                 if Count > 0 then
                     local FullHeight = (Count * 16) + ((Count - 1) * 6) + 16
                     return math.min(FullHeight, MaxDropdownHeight)
@@ -5586,8 +5526,6 @@ local Library = {
                         OptionHolder.Visible = true
                     end
 
-                    SyncDropdownScrollState()
-
                     ActiveDropTween = Items["OptionHolder"]:Tween({
                         Size = UDim2.new(0, TargetWidth, 0, TargetHeight),
                         Position = Library:PopupPosition(RealDropdown, OptionHolder, 6)
@@ -5595,8 +5533,6 @@ local Library = {
 
                     Library.OpenFrames[Dropdown] = Dropdown
                 else
-                    SyncDropdownScrollState()
-
                     ActiveDropTween = Items["OptionHolder"]:Tween({
                         Size = UDim2.new(0, TargetWidth, 0, 0),
                         Position = Library:PopupPosition(RealDropdown, OptionHolder, 2)
@@ -5725,7 +5661,6 @@ local Library = {
                 end
 
                 Dropdown.Options[OptionData.Name] = OptionData
-                SyncDropdownScrollState()
                 return OptionData
             end
 
@@ -5733,7 +5668,6 @@ local Library = {
                 if Dropdown.Options[Option] then
                     Dropdown.Options[Option].Button.Instance:Destroy()
                     Dropdown.Options[Option] = nil
-                    SyncDropdownScrollState()
                 end
             end
 
@@ -5775,8 +5709,6 @@ local Library = {
                         Items["Value"].Instance.Text = "none"
                     end
                 end
-
-                SyncDropdownScrollState()
             end
 
             function Dropdown:SetText(Text)
@@ -5807,7 +5739,6 @@ local Library = {
             end
 
             Dropdown:Set(Dropdown.Default)
-            SyncDropdownScrollState()
 
             SetFlags[Dropdown.Flag] = function(Value)
                 Dropdown:Set(Value)
@@ -5924,15 +5855,14 @@ local Library = {
                     BorderSizePixel = 0,
                     CanvasSize = UDim2.new(0, 0, 0, 0),
                     ScrollBarImageColor3 = Library.Theme["Accent"],
-                    ScrollBarThickness = 0,
-                    ScrollBarImageTransparency = 1,
+                    MidImage = "rbxassetid://81680855285439",
+                    ScrollBarThickness = 2,
                     Size = UDim2.new(1, -16, 1, -16),
                     BackgroundTransparency = 1,
-                    Position = UDim2.new(0, 8, 0, 8)
+                    Position = UDim2.new(0, 8, 0, 8),
+                    BottomImage = "rbxassetid://81680855285439",
+                    TopImage = "rbxassetid://81680855285439"
                 }):AddToTheme({ScrollBarImageColor3 = 'Accent'})
-
-                -- เพิ่ม Glow Scrollbar ให้ List
-                Items["ScrollBar"] = AttachGlowingScrollbar(Items["Holder"], Items["ListBackground"], 3, -4, 8, 16)
                 
                 Library:Create("UIListLayout", {
                     Name = "\0",
@@ -6670,7 +6600,7 @@ local Library = {
                     TitleAnimSettings:Dropdown({
                         Name = "Select Animation",
                         Flag = "MenuTitleAnimationMode",
-                        Items = { "Default", "Type Delete", "Rainbow Pastel" },
+                        Items = { "Default", "Type Delete" },
                         Default = Library.TitleAnimationMode,
                         Callback = function(Value)
                             Library.TitleAnimationMode = Value
