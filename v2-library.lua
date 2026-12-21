@@ -4242,29 +4242,16 @@ local Library = {
                 local GlowOn = Library.GlowEnabled
 
                 if Bool then
-                    if GlowOn then
-                        ApplyVisual(Items["Outline"], {BackgroundTransparency = 1}, Instant)
-                        ApplyVisual(Items["Inline"], {BackgroundTransparency = 1}, Instant)
-                        ApplyVisual(Items["Indicator"], {BackgroundTransparency = 1}, Instant)
-                        ApplyVisual(Items["AccentFill"], {
-                            BackgroundTransparency = 0,
-                            Position = UDim2.new(0, 0, 0, 0),
-                            Size = UDim2.new(1, 0, 1, 0)
-                        }, Instant)
-                        ApplyVisual(Items["GlowRing"], {Transparency = 0.38}, Instant)
-                        ApplyVisual(Items["Glow"], {ImageTransparency = GLOW_TRANSPARENCY}, Instant)
-                    else
-                        ApplyVisual(Items["Outline"], {BackgroundTransparency = 0}, Instant)
-                        ApplyVisual(Items["Inline"], {BackgroundTransparency = 0}, Instant)
-                        ApplyVisual(Items["Indicator"], {BackgroundTransparency = 0}, Instant)
-                        ApplyVisual(Items["AccentFill"], {
-                            BackgroundTransparency = 0,
-                            Position = UDim2.new(0, 2, 0, 2),
-                            Size = UDim2.new(1, -4, 1, -4)
-                        }, Instant)
-                        ApplyVisual(Items["GlowRing"], {Transparency = 1}, Instant)
-                        ApplyVisual(Items["Glow"], {ImageTransparency = 1}, Instant)
-                    end
+                    ApplyVisual(Items["Outline"], {BackgroundTransparency = 1}, Instant)
+                    ApplyVisual(Items["Inline"], {BackgroundTransparency = 1}, Instant)
+                    ApplyVisual(Items["Indicator"], {BackgroundTransparency = 1}, Instant)
+                    ApplyVisual(Items["AccentFill"], {
+                        BackgroundTransparency = 0,
+                        Position = UDim2.new(0, 0, 0, 0),
+                        Size = UDim2.new(1, 0, 1, 0)
+                    }, Instant)
+                    ApplyVisual(Items["GlowRing"], {Transparency = GlowOn and 0.38 or 1}, Instant)
+                    ApplyVisual(Items["Glow"], {ImageTransparency = GlowOn and GLOW_TRANSPARENCY or 1}, Instant)
                     Items["Text"]:ChangeItemTheme({TextColor3 = Toggle.Risky and 'Risky' or 'Text'})
                     ApplyVisual(Items["Text"], {TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Text"]}, Instant)
                 else
@@ -5618,17 +5605,15 @@ local Library = {
 
                 OptionButton:OnHover(function()
                     if OptionData.IsSelected then
-                        OptionButton:Tween({BackgroundTransparency = 0.86}, HoverInInfo)
                         return
                     end
                     OptionButton:Tween({
                         TextColor3 = Library.Theme.Text,
-                        BackgroundTransparency = 0.92
+                        BackgroundTransparency = 1
                     }, HoverInInfo)
                     OptPadding:Tween({PaddingLeft = UDim.new(0, 8)}, HoverInInfo)
                 end, function()
                     if OptionData.IsSelected then
-                        OptionButton:Tween({BackgroundTransparency = 0.93}, HoverOutInfo)
                         return
                     end
                     OptionButton:Tween({
@@ -5641,7 +5626,7 @@ local Library = {
                 function OptionData:ToggleState(State)
                     if State == "Active" then
                         OptionButton:ChangeItemTheme({TextColor3 = "Accent", BackgroundColor3 = "Accent"})
-                        OptionButton:Tween({TextColor3 = Library.Theme.Accent, BackgroundTransparency = 0.93}, HoverInInfo)
+                        OptionButton:Tween({TextColor3 = Library.Theme.Accent, BackgroundTransparency = 1}, HoverInInfo)
                     else
                         OptionButton:ChangeItemTheme({TextColor3 = "Inactive Text", BackgroundColor3 = "Accent"})
                         OptionButton:Tween({TextColor3 = Library.Theme["Inactive Text"], BackgroundTransparency = 1}, HoverOutInfo)
