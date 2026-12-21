@@ -2362,6 +2362,10 @@ local Library = {
     
             function Keybind:Set(Key)
                 if string.find(tostring(Key), "Enum") then 
+                    if Key == Enum.UserInputType.Touch then
+                        return
+                    end
+
                     Keybind.Key = tostring(Key)
     
                     Key = Key.Name == "Backspace" and "none" or Key.Name
@@ -2384,6 +2388,10 @@ local Library = {
 
                     Update()
                 elseif type(Key) == "table" then
+                    if tostring(Key.Key) == "Enum.UserInputType.Touch" then
+                        return
+                    end
+
                     local RealKey = Key.Key == "Backspace" and "none" or Key.Key
                     Keybind.Key = tostring(Key.Key)
     
@@ -2422,22 +2430,80 @@ local Library = {
                 Keybind.Picking = false
             end
     
+            local PickToken = 0
+            local PickConnection = nil
+            local PickFadeTween = nil
+            local PickFadeInfo = TweenInfo.new(0.14, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+
+            local function SetKeyTextSmooth(NewText)
+                local Label = Items["KeyButton"].Instance
+                if not Label or not Label.Parent then return end
+                if Label.Text == NewText then return end
+
+                if PickFadeTween then
+                    PickFadeTween:Cancel()
+                    PickFadeTween = nil
+                end
+
+                PickFadeTween = TweenService:Create(Label, PickFadeInfo, { TextTransparency = 1 })
+                PickFadeTween:Play()
+                PickFadeTween.Completed:Once(function()
+                    if not Label or not Label.Parent then return end
+                    Label.Text = NewText
+                    PickFadeTween = TweenService:Create(Label, PickFadeInfo, { TextTransparency = 0 })
+                    PickFadeTween:Play()
+                end)
+            end
+
             Items["KeyButton"]:Connect("MouseButton1Click", function()
                 if Library.IsSliding then return end
-                Keybind.Picking = true 
-    
-                Items["KeyButton"].Instance.Text = ". . ."
-    
-                local InputBegan
-                InputBegan = UserInputService.InputBegan:Connect(function(Input)
-                    if Input.UserInputType == Enum.UserInputType.Keyboard then 
+
+                if PickConnection then
+                    PickConnection:Disconnect()
+                    PickConnection = nil
+                end
+
+                PickToken += 1
+                local MyToken = PickToken
+                local PreviousText = (Keybind.Value ~= "" and Keybind.Value:lower()) or "none"
+
+                Keybind.Picking = true
+                SetKeyTextSmooth(". . .")
+
+                PickConnection = UserInputService.InputBegan:Connect(function(Input)
+                    if Input.UserInputType == Enum.UserInputType.Touch then
+                        return
+                    end
+
+                    if Input.UserInputType == Enum.UserInputType.Keyboard then
                         Keybind:Set(Input.KeyCode)
                     else
                         Keybind:Set(Input.UserInputType)
                     end
-    
-                    InputBegan:Disconnect()
-                    InputBegan = nil
+
+                    PickToken += 1
+                    if PickConnection then
+                        PickConnection:Disconnect()
+                        PickConnection = nil
+                    end
+
+                    if PickFadeTween then
+                        PickFadeTween:Cancel()
+                        PickFadeTween = nil
+                    end
+                    Items["KeyButton"].Instance.TextTransparency = 0
+                end)
+
+                task.delay(3, function()
+                    if PickToken ~= MyToken or not Keybind.Picking then return end
+
+                    Keybind.Picking = false
+                    if PickConnection then
+                        PickConnection:Disconnect()
+                        PickConnection = nil
+                    end
+
+                    SetKeyTextSmooth(PreviousText)
                 end)
             end)
     
@@ -2446,7 +2512,7 @@ local Library = {
                     return
                 end
     
-                if not GPE then
+                if not GPE and Input.UserInputType ~= Enum.UserInputType.Touch then
                     if tostring(Input.KeyCode) == Keybind.Key then
                         if Keybind.Mode == "Toggle" then 
                             Keybind:Press()
@@ -2474,7 +2540,7 @@ local Library = {
             end)
     
             Library:Connect(UserInputService.InputEnded, function(Input, GPE)
-                if GPE then
+                if GPE or Input.UserInputType == Enum.UserInputType.Touch then
                     return
                 end
 
@@ -3759,7 +3825,14 @@ local Library = {
                     BackgroundColor3 = Library.Theme["Border"]
                 }):AddToTheme({BackgroundColor3 = 'Border'})
 
-                Items["Glow"] = CreateGlow(Items["Outline"].Instance, Library.Theme["Accent"], true, 12, 1)
+                Items["Glow"] = CreateGlow(
+                    Items["Outline"].Instance,
+                    Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Accent"],
+                    false,
+                    12,
+                    1
+                )
+                Items["Glow"]:AddToTheme({ ImageColor3 = Toggle.Risky and "Risky" or "Accent" })
                 Library:RegisterGlow(Items["Glow"], function()
                     return Toggle.Value
                 end)
