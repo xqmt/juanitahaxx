@@ -348,15 +348,16 @@ local Library = {
         return Holder
     end
 
-    local function CreateGlow(Parent, ImageColor, IsThemeAccent, Spread, ZIndex, CustomTrans)
+    local function CreateGlow(Parent, ImageColor, IsThemeAccent, Spread, ZIndex, CustomTrans, StartHidden)
         local Pad = Spread or 22
         local TargetTrans = CustomTrans or GLOW_TRANSPARENCY
+        local InitialTrans = (not StartHidden and Library.GlowEnabled) and TargetTrans or 1
         local Glow = Library:Create("ImageLabel", {
             Parent = Parent,
             Name = "\0",
             ImageColor3 = ImageColor or Library.Theme["Accent"],
             ScaleType = Enum.ScaleType.Slice,
-            ImageTransparency = Library.GlowEnabled and TargetTrans or 1,
+            ImageTransparency = InitialTrans,
             BorderColor3 = Color3.fromRGB(0, 0, 0),
             BackgroundColor3 = Color3.fromRGB(255, 255, 255),
             Image = "http://www.roblox.com/asset/?id=18245826428",
@@ -375,13 +376,28 @@ local Library = {
         return Glow
     end
 
-    -- Smooth Fade Controller (จำค่าความโปร่งใสเดิม ป้องกันเด้ง/กะพริบ + ซิงก์ Glow ตามสถานะ IsActive)
+    -- Smooth Fade Controller (จำค่าความโปร่งใสเดิม ป้องกันเด้ง/กะพริบ + ซิงก์ Glow + เช็ก IsActive)
     local function CreateFadeController(Root)
         local Controller = {
             Saved = nil,
             Tweens = { },
             Token = 0
         }
+
+        local function IsGlowAllowed(GlowData)
+            if not Library.GlowEnabled then return false end
+            if type(GlowData) == "table" and GlowData.IsActive then
+                return GlowData.IsActive() and true or false
+            end
+            return true
+        end
+
+        local function GetGlowTarget(GlowData)
+            if type(GlowData) == "table" and GlowData.GetTransparency then
+                return GlowData.GetTransparency()
+            end
+            return (type(GlowData) == "table" and GlowData.Transparency) or GLOW_TRANSPARENCY
+        end
 
         local function GetProps(Obj)
             if Obj:IsA("Frame") then
@@ -419,11 +435,12 @@ local Library = {
                 local HasAny = false
                 for _, Prop in Props do
                     if GlowData and Prop == "ImageTransparency" then
-                        local TargetTrans = (type(GlowData) == "table" and GlowData.Transparency) or GLOW_TRANSPARENCY
-                        local IsActive = (type(GlowData) ~= "table" or not GlowData.IsActive or GlowData.IsActive())
-                        if Library.GlowEnabled and IsActive and Obj[Prop] < 1 then
-                            ObjData[Prop] = TargetTrans
-                            HasAny = true
+                        if IsGlowAllowed(GlowData) then
+                            local TargetTrans = GetGlowTarget(GlowData)
+                            if TargetTrans < 1 then
+                                ObjData[Prop] = TargetTrans
+                                HasAny = true
+                            end
                         end
                         continue
                     end
@@ -446,10 +463,13 @@ local Library = {
             for Obj in Controller.Saved do
                 local GlowData = Library.GlowInstances[Obj]
                 if GlowData then
-                    local IsActive = (type(GlowData) ~= "table" or not GlowData.IsActive or GlowData.IsActive())
-                    if Bool and IsActive then
-                        local TargetTrans = (type(GlowData) == "table" and GlowData.Transparency) or GLOW_TRANSPARENCY
-                        Controller.Saved[Obj] = { ImageTransparency = TargetTrans }
+                    if Bool and IsGlowAllowed(GlowData) then
+                        local TargetTrans = GetGlowTarget(GlowData)
+                        if TargetTrans < 1 then
+                            Controller.Saved[Obj] = { ImageTransparency = TargetTrans }
+                        else
+                            Controller.Saved[Obj] = nil
+                        end
                     else
                         Controller.Saved[Obj] = nil
                     end
@@ -478,10 +498,13 @@ local Library = {
                 for Obj, GlowData in Library.GlowInstances do
                     if Obj and Obj.Parent and Obj:IsDescendantOf(Root) then
                         Obj.ImageTransparency = 1
-                        local IsActive = (type(GlowData) ~= "table" or not GlowData.IsActive or GlowData.IsActive())
-                        if Library.GlowEnabled and IsActive then
-                            local TargetTrans = (type(GlowData) == "table" and GlowData.Transparency) or GLOW_TRANSPARENCY
-                            Controller.Saved[Obj] = { ImageTransparency = TargetTrans }
+                        if IsGlowAllowed(GlowData) then
+                            local TargetTrans = GetGlowTarget(GlowData)
+                            if TargetTrans < 1 then
+                                Controller.Saved[Obj] = { ImageTransparency = TargetTrans }
+                            else
+                                Controller.Saved[Obj] = nil
+                            end
                         else
                             Controller.Saved[Obj] = nil
                         end
@@ -930,7 +953,7 @@ local Library = {
         for _, Entry in Library.GlowElements do
             if Entry.Glow and Entry.Glow.Instance then
                 local ShouldShow = Bool and (not Entry.IsActive or Entry.IsActive())
-                local TargetTrans = Entry.Transparency or GLOW_TRANSPARENCY
+                local TargetTrans = (Entry.GetTransparency and Entry.GetTransparency()) or Entry.Transparency or GLOW_TRANSPARENCY
                 Entry.Glow:Tween({ ImageTransparency = ShouldShow and TargetTrans or 1 }, GlowInfo)
             end
         end
@@ -941,19 +964,17 @@ local Library = {
         end
     end
 
-    Library.RegisterGlow = function(Self, GlowObj, IsActiveFn, CustomTrans)
+    Library.RegisterGlow = function(Self, GlowObj, IsActiveFn, CustomTrans, GetTransFn)
         local TargetTrans = CustomTrans or GLOW_TRANSPARENCY
         local Entry = {
             Glow = GlowObj,
             IsActive = IsActiveFn,
-            Transparency = TargetTrans
+            Transparency = TargetTrans,
+            GetTransparency = GetTransFn
         }
         table.insert(Library.GlowElements, Entry)
         if GlowObj and GlowObj.Instance then
-            Library.GlowInstances[GlowObj.Instance] = {
-                Transparency = TargetTrans,
-                IsActive = IsActiveFn
-            }
+            Library.GlowInstances[GlowObj.Instance] = Entry
         end
         return Entry
     end
@@ -1502,6 +1523,7 @@ local Library = {
             end
         end
 
+        table.sort(ReturnList)
         Element:Refresh(ReturnList)
     end
 
@@ -1558,11 +1580,160 @@ local Library = {
         ResetOnSpawn = false
     })
 
-    -- ธีมเริ่มต้น
-    writefile(Library.Directory .. Library.Folders.Themes .. "/Sky.json", '{"AccentTheming":{"Color":"#93eeff","Alpha":0},"RiskyTheming":{"Color":"#ff5555","Alpha":0},"BackgroundTheming":{"Color":"#141718","Alpha":0},"Hovered ElementTheming":{"Color":"#444949","Alpha":0},"OutlineTheming":{"Color":"#292d2e","Alpha":0},"InlineTheming":{"Color":"#1f2324","Alpha":0},"ElementTheming":{"Color":"#2e3131","Alpha":0},"Element 2Theming":{"Color":"#454a4b","Alpha":0},"BorderTheming":{"Color":"#1a1d1d","Alpha":0},"Inactive TextTheming":{"Color":"#868686","Alpha":0},"TextTheming":{"Color":"#ffffff","Alpha":0}}')
-    writefile(Library.Directory .. Library.Folders.Themes .. "/Magma.json", '{"AccentTheming":{"Color":"#e92b1a","Alpha":0},"RiskyTheming":{"Color":"#ff5555","Alpha":0},"BackgroundTheming":{"Color":"#221c1c","Alpha":0},"Hovered ElementTheming":{"Color":"#362a2a","Alpha":0},"OutlineTheming":{"Color":"#291d1d","Alpha":0},"InlineTheming":{"Color":"#1f1717","Alpha":0},"ElementTheming":{"Color":"#292121","Alpha":0},"Element 2Theming":{"Color":"#363131","Alpha":0},"BorderTheming":{"Color":"#000000","Alpha":0},"Inactive TextTheming":{"Color":"#867979","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
-    writefile(Library.Directory .. Library.Folders.Themes .. "/Sand.json", '{"AccentTheming":{"Color":"#ffe593","Alpha":0},"RiskyTheming":{"Color":"#ff5555","Alpha":0},"BackgroundTheming":{"Color":"#2d2e25","Alpha":0},"Hovered ElementTheming":{"Color":"#47473b","Alpha":0},"OutlineTheming":{"Color":"#585344","Alpha":0},"InlineTheming":{"Color":"#3f4137","Alpha":0},"ElementTheming":{"Color":"#36362c","Alpha":0},"Element 2Theming":{"Color":"#414133","Alpha":0},"BorderTheming":{"Color":"#141403","Alpha":0},"Inactive TextTheming":{"Color":"#888784","Alpha":0},"TextTheming":{"Color":"#d0cfe3","Alpha":0}}')
-    writefile(Library.Directory .. Library.Folders.Themes .. "/Navy.json", '{"AccentTheming":{"Color":"#0066ff","Alpha":0},"RiskyTheming":{"Color":"#ff5555","Alpha":0},"BackgroundTheming":{"Color":"#1c1e24","Alpha":0},"Hovered ElementTheming":{"Color":"#282b31","Alpha":0},"InlineTheming":{"Color":"#202229","Alpha":0},"OutlineTheming":{"Color":"#252a36","Alpha":0},"BorderTheming":{"Color":"#030303","Alpha":0},"ElementTheming":{"Color":"#1d202b","Alpha":0},"Element 2Theming":{"Color":"#3e414b","Alpha":0},"Inactive TextTheming":{"Color":"#65697e","Alpha":0},"TextTheming":{"Color":"#a5a4bb","Alpha":0}}')
+    -- Preset Themes ทั้งหมด 24 ธีม
+    local PresetThemesFolder = Library.Directory .. Library.Folders.Themes .. "/"
+    local function SavePresetTheme(Name, T)
+        local Payload = {
+            ["AccentTheming"]          = { Color = T.Accent,          Alpha = 0 },
+            ["RiskyTheming"]           = { Color = T.Risky or "#ff5c5c", Alpha = 0 },
+            ["BackgroundTheming"]      = { Color = T.Background,      Alpha = 0 },
+            ["InlineTheming"]          = { Color = T.Inline,          Alpha = 0 },
+            ["OutlineTheming"]         = { Color = T.Outline,         Alpha = 0 },
+            ["BorderTheming"]          = { Color = T.Border,          Alpha = 0 },
+            ["ElementTheming"]         = { Color = T.Element,         Alpha = 0 },
+            ["Element 2Theming"]       = { Color = T.Element2,        Alpha = 0 },
+            ["Hovered ElementTheming"] = { Color = T.Hovered,         Alpha = 0 },
+            ["TextTheming"]            = { Color = T.Text,            Alpha = 0 },
+            ["Inactive TextTheming"]   = { Color = T.InactiveText,    Alpha = 0 }
+        }
+        writefile(PresetThemesFolder .. Name .. ".json", HttpService:JSONEncode(Payload))
+    end
+
+    local BuiltInPresets = {
+        -- ของเดิม
+        ["Sky"] = {
+            Accent = "#93eeff", Risky = "#ff5555", Background = "#141718", Inline = "#1f2324",
+            Outline = "#292d2e", Border = "#1a1d1d", Element = "#2e3131", Element2 = "#454a4b",
+            Hovered = "#444949", Text = "#ffffff", InactiveText = "#868686"
+        },
+        ["Magma"] = {
+            Accent = "#e92b1a", Risky = "#ff5555", Background = "#221c1c", Inline = "#1f1717",
+            Outline = "#291d1d", Border = "#000000", Element = "#292121", Element2 = "#363131",
+            Hovered = "#362a2a", Text = "#d0cfe3", InactiveText = "#867979"
+        },
+        ["Sand"] = {
+            Accent = "#ffe593", Risky = "#ff5555", Background = "#2d2e25", Inline = "#3f4137",
+            Outline = "#585344", Border = "#141403", Element = "#36362c", Element2 = "#414133",
+            Hovered = "#47473b", Text = "#d0cfe3", InactiveText = "#888784"
+        },
+        ["Navy"] = {
+            Accent = "#0066ff", Risky = "#ff5555", Background = "#1c1e24", Inline = "#202229",
+            Outline = "#252a36", Border = "#030303", Element = "#1d202b", Element2 = "#3e414b",
+            Hovered = "#282b31", Text = "#a5a4bb", InactiveText = "#65697e"
+        },
+
+        -- HvH / Classic Inspired
+        ["Gamesense"] = {
+            Accent = "#a6e22e", Risky = "#ff5555", Background = "#101010", Inline = "#171717",
+            Outline = "#2a2a2a", Border = "#070707", Element = "#212121", Element2 = "#2f2f2f",
+            Hovered = "#3a3a3a", Text = "#e4e4e4", InactiveText = "#7c7c7c"
+        },
+        ["Neverlose"] = {
+            Accent = "#0099ff", Risky = "#ff4e5f", Background = "#0b0e14", Inline = "#111621",
+            Outline = "#1e2738", Border = "#05070b", Element = "#161d2b", Element2 = "#222d42",
+            Hovered = "#2b3852", Text = "#e6eefc", InactiveText = "#7383a1"
+        },
+        ["Fatality"] = {
+            Accent = "#e52d5a", Risky = "#ff3b3b", Background = "#140f1e", Inline = "#1b1429",
+            Outline = "#2d2142", Border = "#0a0710", Element = "#221933", Element2 = "#31244a",
+            Hovered = "#3c2c59", Text = "#ece6f5", InactiveText = "#8879a1"
+        },
+        ["Primordial"] = {
+            Accent = "#d8869e", Risky = "#ff5c6c", Background = "#121215", Inline = "#18181c",
+            Outline = "#2c2c34", Border = "#09090b", Element = "#202026", Element2 = "#2e2e36",
+            Hovered = "#393944", Text = "#e8e4e6", InactiveText = "#807a7e"
+        },
+
+        -- Dark / Monochrome
+        ["Midnight"] = {
+            Accent = "#b0b0e0", Risky = "#ff5c5c", Background = "#0d0d10", Inline = "#141419",
+            Outline = "#30303a", Border = "#08080c", Element = "#202028", Element2 = "#2e2e38",
+            Hovered = "#383844", Text = "#e4e4f0", InactiveText = "#888898"
+        },
+        ["Obsidian"] = {
+            Accent = "#7b61ff", Risky = "#ff5252", Background = "#09090c", Inline = "#101015",
+            Outline = "#23232e", Border = "#040406", Element = "#181820", Element2 = "#252531",
+            Hovered = "#2f2f3f", Text = "#ececff", InactiveText = "#787890"
+        },
+        ["Monochrome"] = {
+            Accent = "#ffffff", Risky = "#ff6b6b", Background = "#0c0c0c", Inline = "#141414",
+            Outline = "#2d2d2d", Border = "#050505", Element = "#1f1f1f", Element2 = "#2c2c2c",
+            Hovered = "#383838", Text = "#f0f0f0", InactiveText = "#808080"
+        },
+
+        -- Popular Dev Themes
+        ["Tokyo Night"] = {
+            Accent = "#7aa2f7", Risky = "#f7768e", Background = "#16161e", Inline = "#1a1b26",
+            Outline = "#292e42", Border = "#0e0e14", Element = "#24283b", Element2 = "#333952",
+            Hovered = "#3f4663", Text = "#c0caf5", InactiveText = "#6e78a0"
+        },
+        ["Catppuccin"] = {
+            Accent = "#cba6f7", Risky = "#f38ba8", Background = "#11111b", Inline = "#181825",
+            Outline = "#313244", Border = "#0a0a10", Element = "#242434", Element2 = "#35364a",
+            Hovered = "#41435c", Text = "#cdd6f4", InactiveText = "#7f849c"
+        },
+        ["Dracula"] = {
+            Accent = "#bd93f9", Risky = "#ff5555", Background = "#191a21", Inline = "#21222c",
+            Outline = "#383a4a", Border = "#0f1014", Element = "#282a36", Element2 = "#383b4d",
+            Hovered = "#44475a", Text = "#f8f8f2", InactiveText = "#828aa6"
+        },
+        ["Nord"] = {
+            Accent = "#88c0d0", Risky = "#bf616a", Background = "#1e222a", Inline = "#242933",
+            Outline = "#3b4252", Border = "#14171d", Element = "#2e3440", Element2 = "#3e4656",
+            Hovered = "#4c566a", Text = "#eceff4", InactiveText = "#818a9c"
+        },
+
+        -- Vibrant & Aesthetic
+        ["Sakura"] = {
+            Accent = "#ff9ec4", Risky = "#ff5c77", Background = "#141015", Inline = "#1c161e",
+            Outline = "#352838", Border = "#0b080c", Element = "#261e29", Element2 = "#362b3b",
+            Hovered = "#423447", Text = "#f5e9ef", InactiveText = "#947d89"
+        },
+        ["Crimson"] = {
+            Accent = "#ff3b5c", Risky = "#ff6b6b", Background = "#120c0e", Inline = "#1a1114",
+            Outline = "#362027", Border = "#080506", Element = "#26181d", Element2 = "#38232b",
+            Hovered = "#472c36", Text = "#f5e4e8", InactiveText = "#96747d"
+        },
+        ["Emerald"] = {
+            Accent = "#2ee59d", Risky = "#ff5f6d", Background = "#0c1210", Inline = "#121c18",
+            Outline = "#22362e", Border = "#060908", Element = "#1a2923", Element2 = "#263d34",
+            Hovered = "#314d42", Text = "#e3f5ee", InactiveText = "#739487"
+        },
+        ["Cyberpunk"] = {
+            Accent = "#fcee0a", Risky = "#ff2a6d", Background = "#0d0d14", Inline = "#14141f",
+            Outline = "#2b2b42", Border = "#07070b", Element = "#1d1d2e", Element2 = "#2c2c45",
+            Hovered = "#383859", Text = "#f2f5ff", InactiveText = "#7f82a3"
+        },
+        ["Sunset"] = {
+            Accent = "#ff8c5a", Risky = "#ff4d6d", Background = "#140f10", Inline = "#1d1517",
+            Outline = "#38282b", Border = "#0b0809", Element = "#281d20", Element2 = "#3b2c30",
+            Hovered = "#4a373c", Text = "#f7ebe6", InactiveText = "#99807a"
+        },
+        ["Ocean"] = {
+            Accent = "#00d4ff", Risky = "#ff5c7a", Background = "#0a1117", Inline = "#101a24",
+            Outline = "#1f3245", Border = "#05090c", Element = "#172533", Element2 = "#22374c",
+            Hovered = "#2c4661", Text = "#e3f2ff", InactiveText = "#6e8ca6"
+        },
+        ["Lavender"] = {
+            Accent = "#b79cff", Risky = "#ff6178", Background = "#110f17", Inline = "#181521",
+            Outline = "#2f2a40", Border = "#09080c", Element = "#221e2e", Element2 = "#312c42",
+            Hovered = "#3d3752", Text = "#eeeaff", InactiveText = "#847b9e"
+        },
+        ["Matcha"] = {
+            Accent = "#a3d977", Risky = "#ff6b6b", Background = "#10130e", Inline = "#171c15",
+            Outline = "#2d3629", Border = "#080a07", Element = "#21281e", Element2 = "#303a2c",
+            Hovered = "#3b4736", Text = "#eaf2e6", InactiveText = "#7e8f77"
+        },
+        ["Royal Gold"] = {
+            Accent = "#f5c542", Risky = "#ff5252", Background = "#11100c", Inline = "#191711",
+            Outline = "#363122", Border = "#080705", Element = "#26231a", Element2 = "#383426",
+            Hovered = "#474130", Text = "#f5f0e1", InactiveText = "#968c72"
+        }
+    }
+
+    for ThemeName, ThemeData in BuiltInPresets do
+        SavePresetTheme(ThemeName, ThemeData)
+    end
 
     do
         local ColorpickerInfo = TweenInfo.new(Library.ColorpickerAnimation.Time, Enum.EasingStyle[Library.ColorpickerAnimation.Style], Enum.EasingDirection[Library.ColorpickerAnimation.Direction])
@@ -1589,7 +1760,16 @@ local Library = {
 
             local CheckerAsset = "rbxassetid://18274452449"
 
+            local function GetAmbientGlowTrans()
+                return math.clamp(GLOW_TRANSPARENCY + ((1 - GLOW_TRANSPARENCY) * (Colorpicker.Alpha or 0)), 0, 1)
+            end
+
+            local function GetCoreGlowTrans()
+                return math.clamp(0.32 + ((1 - 0.32) * (Colorpicker.Alpha or 0)), 0, 1)
+            end
+
             local Items = { } do 
+                -- ปุ่ม Colorpicker แบบไร้ขอบ (ไม่มี UIStroke) แทนที่ด้วย Gloss Highlight + Dual Glow
                 Items["ColorpickerButton"] = Library:Create("TextButton", {
                     Name = "\0",
                     FontFace = Library.Font,
@@ -1599,40 +1779,30 @@ local Library = {
                     Text = "",
                     AutoButtonColor = false,
                     Active = true,
-                    Size = UDim2.new(0, 22, 0, 10),
+                    Size = UDim2.new(0, 23, 0, 10),
                     BorderSizePixel = 0,
                     ClipsDescendants = false,
                     ZIndex = 3,
-                    BackgroundTransparency = 1
+                    BackgroundColor3 = Color3.fromRGB(22, 22, 26)
                 })
-
-                Items["SwatchWrap"] = Library:Create("Frame", {
-                    Name = "\0",
-                    Parent = Items["ColorpickerButton"].Instance,
-                    Size = UDim2.new(1, 0, 1, 0),
-                    BorderSizePixel = 0,
-                    ClipsDescendants = true,
-                    ZIndex = 3,
-                    BackgroundColor3 = Color3.fromRGB(28, 28, 34)
-                })
-                AddCorner(Items["SwatchWrap"], CORNER.ColorSwatch)
-                AddStroke(Items["SwatchWrap"], "Outline", 1, 0.55)
+                AddCorner(Items["ColorpickerButton"], CORNER.ColorSwatch)
 
                 Items["ButtonChecker"] = Library:Create("ImageLabel", {
                     Name = "\0",
-                    Parent = Items["SwatchWrap"].Instance,
+                    Parent = Items["ColorpickerButton"].Instance,
                     Size = UDim2.new(1, 0, 1, 0),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     Image = CheckerAsset,
                     ScaleType = Enum.ScaleType.Tile,
-                    TileSize = UDim2.new(0, 5, 0, 5),
+                    TileSize = UDim2.new(0, 6, 0, 6),
                     ZIndex = 4
                 })
+                AddCorner(Items["ButtonChecker"], CORNER.ColorSwatch)
 
                 Items["ColorpickerFill"] = Library:Create("Frame", {
                     Name = "\0",
-                    Parent = Items["SwatchWrap"].Instance,
+                    Parent = Items["ColorpickerButton"].Instance,
                     Size = UDim2.new(1, 0, 1, 0),
                     BorderSizePixel = 0,
                     BackgroundColor3 = Color3.fromRGB(255, 57, 83),
@@ -1651,8 +1821,36 @@ local Library = {
                     }
                 })
 
-                Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 10, 2, 0.72)
-                Library:RegisterGlow(Items["Glow"], nil, 0.72)
+                -- เส้นแสง Gloss ด้านบนให้ดูมีมิติแทนเส้นขอบแข็ง
+                Items["TopHighlight"] = Library:Create("Frame", {
+                    Name = "\0",
+                    Parent = Items["ColorpickerButton"].Instance,
+                    Position = UDim2.new(0, 2, 0, 0),
+                    Size = UDim2.new(1, -4, 0, 1),
+                    BorderSizePixel = 0,
+                    BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+                    BackgroundTransparency = 0.45,
+                    ZIndex = 6
+                })
+                AddCorner(Items["TopHighlight"], CORNER.Tiny)
+                Library:Create("UIGradient", {
+                    Name = "\0",
+                    Parent = Items["TopHighlight"].Instance,
+                    Rotation = 0,
+                    Transparency = NumberSequence.new{
+                        NumberSequenceKeypoint.new(0, 1),
+                        NumberSequenceKeypoint.new(0.5, 0),
+                        NumberSequenceKeypoint.new(1, 1)
+                    }
+                })
+
+                -- Glow ชั้นนอก (Soft Halo กว้าง)
+                Items["Glow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 18, 1, GLOW_TRANSPARENCY)
+                Library:RegisterGlow(Items["Glow"], nil, GLOW_TRANSPARENCY, GetAmbientGlowTrans)
+
+                -- Glow ชั้นใน (Tight Neon Core ขอบเรืองแสงเนียนแทน UIStroke)
+                Items["InnerGlow"] = CreateGlow(Items["ColorpickerButton"].Instance, Color3.fromRGB(255, 57, 83), false, 6, 2, 0.32)
+                Library:RegisterGlow(Items["InnerGlow"], nil, 0.32, GetCoreGlowTrans)
 
                 Items["ColorpickerWindow"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -1665,13 +1863,13 @@ local Library = {
                     Text = "",
                     AutoButtonColor = false,
                     Position = UDim2.new(0, 1049, 0, 216),
-                    Size = UDim2.new(0, 232, 0, 184),
+                    Size = UDim2.new(0, 240, 0, 190),
                     BorderSizePixel = 0,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
                     BackgroundColor3 = Library.Theme["Background"]
                 }):AddToTheme({BackgroundColor3 = 'Background'})
                 AddCorner(Items["ColorpickerWindow"], CORNER.Popup)
-                AddStroke(Items["ColorpickerWindow"], "Outline", 1, 0.35)
+                AddStroke(Items["ColorpickerWindow"], "Outline", 1)
 
                 Items["WindowShadow"] = CreateShadow(Items["ColorpickerWindow"].Instance, CORNER.Popup, Library.ZIndexOrder.ColorpickerWindow - 1)
                 
@@ -1684,10 +1882,10 @@ local Library = {
                     BorderSizePixel = 0,
                     ClipsDescendants = true,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
-                    BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+                    BackgroundColor3 = Color3.fromRGB(35, 35, 35)
                 })
                 AddCorner(Items["CurrentColor"], CORNER.ColorSwatch)
-                AddStroke(Items["CurrentColor"], "Outline", 1, 0.6)
+                AddStroke(Items["CurrentColor"], "Outline", 1)
 
                 Items["CurrentChecker"] = Library:Create("ImageLabel", {
                     Name = "\0",
@@ -1697,9 +1895,10 @@ local Library = {
                     BorderSizePixel = 0,
                     Image = CheckerAsset,
                     ScaleType = Enum.ScaleType.Tile,
-                    TileSize = UDim2.new(0, 5, 0, 5),
+                    TileSize = UDim2.new(0, 6, 0, 6),
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
+                AddCorner(Items["CurrentChecker"], CORNER.ColorSwatch)
 
                 Items["CurrentColorFill"] = Library:Create("Frame", {
                     Name = "\0",
@@ -1718,7 +1917,7 @@ local Library = {
                     Rotation = 90,
                     Color = ColorSequence.new{
                         ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                        ColorSequenceKeypoint.new(1, Color3.fromRGB(185, 185, 195))
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(175, 175, 175))
                     }
                 })
                 
@@ -1733,14 +1932,13 @@ local Library = {
                     Active = true,
                     AnchorPoint = Vector2.new(1, 0),
                     Position = UDim2.new(1, -10, 0, 10),
-                    Size = UDim2.new(0, 12, 1, -38),
+                    Size = UDim2.new(0, 15, 1, -40),
                     BorderSizePixel = 0,
-                    ClipsDescendants = true,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
-                    BackgroundColor3 = Color3.fromRGB(28, 28, 34)
+                    BackgroundColor3 = Color3.fromRGB(35, 35, 35)
                 })
                 AddCorner(Items["Alpha"], CORNER.ColorSwatch)
-                AddStroke(Items["Alpha"], "Outline", 1, 0.6)
+                AddStroke(Items["Alpha"], "Outline", 1)
 
                 Items["AlphaChecker"] = Library:Create("ImageLabel", {
                     Name = "\0",
@@ -1750,9 +1948,10 @@ local Library = {
                     BorderSizePixel = 0,
                     Image = CheckerAsset,
                     ScaleType = Enum.ScaleType.Tile,
-                    TileSize = UDim2.new(0, 5, 0, 5),
+                    TileSize = UDim2.new(0, 6, 0, 6),
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
+                AddCorner(Items["AlphaChecker"], CORNER.ColorSwatch)
                 
                 Items["Fill"] = Library:Create("Frame", {
                     Name = "\0",
@@ -1783,6 +1982,7 @@ local Library = {
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow + 2
                 })
                 AddCorner(Items["AlphaDragger"], CORNER.Tiny)
+                AddStroke(Items["AlphaDragger"], "Border", 1)
                 
                 Items["Hue"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -1795,14 +1995,13 @@ local Library = {
                     AutoButtonColor = false,
                     Active = true,
                     AnchorPoint = Vector2.new(1, 0),
-                    Position = UDim2.new(1, -30, 0, 10),
-                    Size = UDim2.new(0, 12, 1, -38),
+                    Position = UDim2.new(1, -35, 0, 10),
+                    Size = UDim2.new(0, 15, 1, -40),
                     BorderSizePixel = 0,
-                    ClipsDescendants = true,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow
                 })
                 AddCorner(Items["Hue"], CORNER.ColorSwatch)
-                AddStroke(Items["Hue"], "Outline", 1, 0.6)
+                AddStroke(Items["Hue"], "Outline", 1)
                 
                 Library:Create("UIGradient", {
                     Name = "\0",
@@ -1828,6 +2027,7 @@ local Library = {
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow + 1
                 })
                 AddCorner(Items["HueDragger"], CORNER.Tiny)
+                AddStroke(Items["HueDragger"], "Border", 1)
                 
                 Items["Palette"] = Library:Create("TextButton", {
                     Name = "\0",
@@ -1839,14 +2039,13 @@ local Library = {
                     AutoButtonColor = false,
                     Active = true,
                     Position = UDim2.new(0, 10, 0, 10),
-                    Size = UDim2.new(1, -60, 1, -38),
+                    Size = UDim2.new(1, -70, 1, -40),
                     BorderSizePixel = 0,
-                    ClipsDescendants = true,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow,
                     BackgroundColor3 = Color3.fromRGB(255, 57, 83)
                 })
                 AddCorner(Items["Palette"], CORNER.ColorSwatch)
-                AddStroke(Items["Palette"], "Outline", 1, 0.6)
+                AddStroke(Items["Palette"], "Outline", 1)
                 
                 Items["Saturation"] = Library:Create("Frame", {
                     Name = "\0",
@@ -1890,17 +2089,14 @@ local Library = {
                 Items["PaletteDragger"] = Library:Create("Frame", {
                     Name = "\0",
                     Parent = Items["Palette"].Instance,
-                    Size = UDim2.new(0, 6, 0, 6),
+                    Size = UDim2.new(0, 3, 0, 3),
                     AnchorPoint = Vector2.new(0.5, 0.5),
                     BackgroundColor3 = Color3.fromRGB(255, 255, 255),
                     BorderSizePixel = 0,
                     ZIndex = Library.ZIndexOrder.ColorpickerWindow + 2
                 })
-                Library:Create("UICorner", {
-                    Parent = Items["PaletteDragger"].Instance,
-                    CornerRadius = UDim.new(1, 0)
-                })
-                AddStroke(Items["PaletteDragger"], "Border", 1, 0.4)
+                AddCorner(Items["PaletteDragger"], CORNER.Tiny)
+                AddStroke(Items["PaletteDragger"], "Border", 1)
 
                 Colorpicker.Items = Items
             end
@@ -1923,9 +2119,16 @@ local Library = {
                     BackgroundColor3 = Colorpicker.Color,
                     BackgroundTransparency = Alpha
                 })
+                Items["TopHighlight"]:Tween({
+                    BackgroundTransparency = math.clamp(0.45 + (0.55 * Alpha), 0, 1)
+                })
                 Items["Glow"]:Tween({
                     ImageColor3 = Colorpicker.Color,
-                    ImageTransparency = Library.GlowEnabled and math.clamp(0.72 + (0.28 * Alpha), 0, 1) or 1
+                    ImageTransparency = Library.GlowEnabled and GetAmbientGlowTrans() or 1
+                })
+                Items["InnerGlow"]:Tween({
+                    ImageColor3 = Colorpicker.Color,
+                    ImageTransparency = Library.GlowEnabled and GetCoreGlowTrans() or 1
                 })
                 Items["Palette"]:Tween({BackgroundColor3 = Color3.fromHSV(Hue, 1, 1)})
 
@@ -3828,15 +4031,16 @@ local Library = {
                 }):AddToTheme({BackgroundColor3 = 'Border'})
                 AddCorner(Items["Outline"], CORNER.Toggle)
 
+                -- เริ่มต้นแบบซ่อน (StartHidden = true) กัน Glow ขึ้นก่อนเปิด Toggle
                 Items["Glow"] = CreateGlow(
                     Items["Outline"].Instance,
                     Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Accent"],
                     false,
                     16,
                     1,
-                    GLOW_TRANSPARENCY
+                    GLOW_TRANSPARENCY,
+                    true
                 )
-                Items["Glow"].Instance.ImageTransparency = 1
                 Items["Glow"]:AddToTheme({ ImageColor3 = Toggle.Risky and "Risky" or "Accent" })
                 Library:RegisterGlow(Items["Glow"], function()
                     return Toggle.Value
@@ -4000,57 +4204,69 @@ local Library = {
             Items["Outline"]:OnHover(OnHoverEnter, OnHoverLeave)
             Items["Text"]:OnHover(OnHoverEnter, OnHoverLeave)
 
-            local function RefreshToggleVisual()
+            local function ApplyVisual(Obj, Props, Instant)
+                if Instant then
+                    for Prop, Val in Props do
+                        Obj.Instance[Prop] = Val
+                    end
+                else
+                    Obj:Tween(Props, FadeInfo)
+                end
+            end
+
+            local function RefreshToggleVisual(Instant)
                 local Bool = Toggle.Value
                 local GlowOn = Library.GlowEnabled
 
                 if Bool then
                     if GlowOn then
-                        Items["Outline"]:Tween({BackgroundTransparency = 1}, FadeInfo)
-                        Items["Inline"]:Tween({BackgroundTransparency = 1}, FadeInfo)
-                        Items["Indicator"]:Tween({BackgroundTransparency = 1}, FadeInfo)
-                        Items["AccentFill"]:Tween({
+                        ApplyVisual(Items["Outline"], {BackgroundTransparency = 1}, Instant)
+                        ApplyVisual(Items["Inline"], {BackgroundTransparency = 1}, Instant)
+                        ApplyVisual(Items["Indicator"], {BackgroundTransparency = 1}, Instant)
+                        ApplyVisual(Items["AccentFill"], {
                             BackgroundTransparency = 0,
                             Position = UDim2.new(0, 0, 0, 0),
                             Size = UDim2.new(1, 0, 1, 0)
-                        }, FadeInfo)
-                        Items["GlowRing"]:Tween({Transparency = 0.38}, FadeInfo)
-                        Items["Glow"]:Tween({ImageTransparency = GLOW_TRANSPARENCY}, FadeInfo)
+                        }, Instant)
+                        ApplyVisual(Items["GlowRing"], {Transparency = 0.38}, Instant)
+                        ApplyVisual(Items["Glow"], {ImageTransparency = GLOW_TRANSPARENCY}, Instant)
                     else
-                        Items["Outline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
-                        Items["Inline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
-                        Items["Indicator"]:Tween({BackgroundTransparency = 0}, FadeInfo)
-                        Items["AccentFill"]:Tween({
+                        ApplyVisual(Items["Outline"], {BackgroundTransparency = 0}, Instant)
+                        ApplyVisual(Items["Inline"], {BackgroundTransparency = 0}, Instant)
+                        ApplyVisual(Items["Indicator"], {BackgroundTransparency = 0}, Instant)
+                        ApplyVisual(Items["AccentFill"], {
                             BackgroundTransparency = 0,
                             Position = UDim2.new(0, 2, 0, 2),
                             Size = UDim2.new(1, -4, 1, -4)
-                        }, FadeInfo)
-                        Items["GlowRing"]:Tween({Transparency = 1}, FadeInfo)
-                        Items["Glow"]:Tween({ImageTransparency = 1}, FadeInfo)
+                        }, Instant)
+                        ApplyVisual(Items["GlowRing"], {Transparency = 1}, Instant)
+                        ApplyVisual(Items["Glow"], {ImageTransparency = 1}, Instant)
                     end
                     Items["Text"]:ChangeItemTheme({TextColor3 = Toggle.Risky and 'Risky' or 'Text'})
-                    Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Text"]}, FadeInfo)
+                    ApplyVisual(Items["Text"], {TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Text"]}, Instant)
                 else
-                    Items["Outline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
-                    Items["Inline"]:Tween({BackgroundTransparency = 0}, FadeInfo)
-                    Items["Indicator"]:Tween({BackgroundTransparency = 0, BackgroundColor3 = Library.Theme["Element 2"]}, FadeInfo)
-                    Items["AccentFill"]:Tween({
+                    ApplyVisual(Items["Outline"], {BackgroundTransparency = 0}, Instant)
+                    ApplyVisual(Items["Inline"], {BackgroundTransparency = 0}, Instant)
+                    ApplyVisual(Items["Indicator"], {BackgroundTransparency = 0, BackgroundColor3 = Library.Theme["Element 2"]}, Instant)
+                    ApplyVisual(Items["AccentFill"], {
                         BackgroundTransparency = 1,
                         Position = UDim2.new(0, 2, 0, 2),
                         Size = UDim2.new(1, -4, 1, -4)
-                    }, FadeInfo)
-                    Items["GlowRing"]:Tween({Transparency = 1}, FadeInfo)
-                    Items["Glow"]:Tween({ImageTransparency = 1}, FadeInfo)
+                    }, Instant)
+                    ApplyVisual(Items["GlowRing"], {Transparency = 1}, Instant)
+                    ApplyVisual(Items["Glow"], {ImageTransparency = 1}, Instant)
                     Items["Text"]:ChangeItemTheme({TextColor3 = Toggle.Risky and 'Risky' or 'Inactive Text'})
-                    Items["Text"]:Tween({TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Inactive Text"]}, FadeInfo)
+                    ApplyVisual(Items["Text"], {TextColor3 = Toggle.Risky and Library.Theme["Risky"] or Library.Theme["Inactive Text"]}, Instant)
                 end
             end
 
-            table.insert(Library.ToggleUpdaters, RefreshToggleVisual)
+            table.insert(Library.ToggleUpdaters, function()
+                RefreshToggleVisual(false)
+            end)
 
-            function Toggle:Set(Bool)
+            function Toggle:Set(Bool, Instant)
                 Toggle.Value = Bool 
-                RefreshToggleVisual()
+                RefreshToggleVisual(Instant)
 
                 Flags[Toggle.Flag] = Bool
                 Library:SafeCall(Toggle.Callback, Bool)
@@ -4423,7 +4639,7 @@ local Library = {
             Items["Outline"]:Connect("MouseButton1Down", OnToggleClick)
             Items["Text"]:Connect("MouseButton1Down", OnToggleClick)
 
-            Toggle:Set(Toggle.Default)
+            Toggle:Set(Toggle.Default, true)
 
             SetFlags[Toggle.Flag] = function(Value)
                 Toggle:Set(Value)
