@@ -6940,7 +6940,6 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Create",
-                        Risky= true,
                         Icon = "plus",
                         Callback = function()
                             if ConfigName and ConfigName ~= "" then 
