@@ -5,19 +5,19 @@ local RunService = game:GetService("RunService")
 
 -- EXAMPLE
 do
-    Window = Library:Window({ Name = "juanitahaxx free release", Icon = "moon" })
+    Window = Library:Window({ Name = "juanitahaxx free release" })
     local Watermark = Window:Watermark({ Name = "juanitahaxx" })
     local KeybindList = Window:KeybindList()
 
     do -- Window
-        local CombatPage = Window:Page({ Name = "combat", Icon = "crosshair" })
-        local MiscPage = Window:Page({ Name = "misc", Icon = "settings-2" })
-        local VisualsPage = Window:Page({ Name = "visuals", Icon = "eye" })
-        local PlayersPage = Window:Page({ Name = "players", Icon = "users" })
+        local CombatPage = Window:Page({ Name = "combat" })
+        local MiscPage = Window:Page({ Name = "misc" })
+        local VisualsPage = Window:Page({ Name = "visuals" })
+        local PlayersPage = Window:Page({ Name = "players" })
 
         do -- Combat Page
-            local LeftSection = CombatPage:Section({ Name = "Left", Icon = "swords", Side = 1 })
-            local RightSection = CombatPage:Section({ Name = "Right", Icon = "settings", Side = 2 })
+            local LeftSection = CombatPage:Section({ Name = "Left", Side = 1 })
+            local RightSection = CombatPage:Section({ Name = "Right", Side = 2 })
 
             do -- Section left
                 local AutoParryToggle = LeftSection:Toggle({
@@ -150,7 +150,6 @@ do
 
                 LeftSection:Button({
                     Name = "Execute",
-                    Icon = "play",
                     Risky = true,
                     Callback = function()
                         print("Clicked")
@@ -196,7 +195,6 @@ do
             do -- Right Section
                 RightSection:Button({
                     Name = "post notif",
-                    Icon = "bell",
                     Callback = function()
                         Library:Notification(
                             "This is a notification",
@@ -263,8 +261,8 @@ do
         end
 
         do -- Misc Page
-            local MovementSection = MiscPage:Section({ Name = "Movement", Icon = "zap", Side = 1 })
-            local UtilitySection = MiscPage:Section({ Name = "Utility", Icon = "wrench", Side = 2 })
+            local MovementSection = MiscPage:Section({ Name = "Movement", Side = 1 })
+            local UtilitySection = MiscPage:Section({ Name = "Utility", Side = 2 })
 
             do -- Movement
                 local SpeedToggle = MovementSection:Toggle({
@@ -372,7 +370,6 @@ do
 
                 UtilitySection:Button({
                     Name = "Test Status Change",
-                    Icon = "activity",
                     Callback = function()
                         StatusLabel:SetText("Status: Updated at " .. os.date("%H:%M:%S"))
                         Library:Notification("Status updated", 2.5, Library.Theme.Accent)
@@ -401,7 +398,6 @@ do
 
                 UtilitySection:Button({
                     Name = "Refresh List Items",
-                    Icon = "refresh-cw",
                     Callback = function()
                         DynamicList:Refresh({ "Item A", "Item B", "Item C", "Item D" })
                         Library:Notification("List refreshed", 2, Library.Theme.Accent)
@@ -411,8 +407,8 @@ do
         end
 
         do -- Visuals Page
-            local EspSection = VisualsPage:Section({ Name = "ESP", Icon = "scan-eye", Side = 1 })
-            local WorldSection = VisualsPage:Section({ Name = "World", Icon = "cloud", Side = 2 })
+            local EspSection = VisualsPage:Section({ Name = "ESP", Side = 1 })
+            local WorldSection = VisualsPage:Section({ Name = "World", Side = 2 })
 
             do -- ESP
                 local BoxToggle = EspSection:Toggle({
@@ -575,8 +571,8 @@ do
         end
 
         do -- Players Page
-            local ListSection = PlayersPage:Section({ Name = "Player List", Icon = "list", Side = 1 })
-            local ActionsSection = PlayersPage:Section({ Name = "Actions", Icon = "user-cog", Side = 2 })
+            local ListSection = PlayersPage:Section({ Name = "Player List", Side = 1 })
+            local ActionsSection = PlayersPage:Section({ Name = "Actions", Side = 2 })
 
             local function GetPlayerNames()
                 local Names = {}
@@ -602,7 +598,6 @@ do
 
             ListSection:Button({
                 Name = "Refresh Players",
-                Icon = "refresh-cw",
                 Callback = function()
                     PlayerList:Refresh(GetPlayerNames())
                     Library:Notification("Player list refreshed", 2, Library.Theme.Accent)
@@ -621,7 +616,6 @@ do
 
             ActionsSection:Button({
                 Name = "Notify Selected",
-                Icon = "bell-ring",
                 Callback = function()
                     if SelectedPlayer and SelectedPlayer ~= "" then
                         Library:Notification("Target: " .. SelectedPlayer, 3, Library.Theme.Accent)
