@@ -1,5 +1,5 @@
 --[[
-    juanitahaxx modified (modern clean edition) - made with gemini helium - credit sametexe
+    juanitahaxx modified (modern clean edition + Lucide Icons) - made with gemini helium - credit sametexe
 ]]
 
 if getgenv().Library then
@@ -23,6 +23,47 @@ local LocalPlayer = Players.LocalPlayer
 local IsMobile = UserInputService.TouchEnabled or false
 local GuiInset = GuiService:GetGuiInset().Y
 local Mouse = cloneref(LocalPlayer:GetMouse())
+
+-- โหลด Lucide Icons (รองรับ cache ใน getgenv เพื่อความไว)
+local LUCIDE_ICONS_URL = "https://raw.githubusercontent.com/Footagesus/Icons/46d30c19ba7bc601d6ec794a48dc3a89568b1eec/lucide/dist/Icons.lua"
+local LucideIcons = getgenv()._LucideIconsCache or {}
+if not next(LucideIcons) then
+    local Ok, Result = pcall(function()
+        return loadstring(game:HttpGet(LUCIDE_ICONS_URL))()
+    end)
+    if Ok and type(Result) == "table" then
+        LucideIcons = Result
+        getgenv()._LucideIconsCache = Result
+    else
+        warn("[Library] Failed to load Lucide icons:", tostring(Result))
+    end
+end
+
+local function ResolveIcon(Icon)
+    if type(Icon) ~= "string" and type(Icon) ~= "number" then
+        return nil
+    end
+    local Str = tostring(Icon):gsub("^%s+", ""):gsub("%s+$", "")
+    if Str == "" then return nil end
+
+    -- ถ้าเป็น rbxassetid:// หรือ rbxthumb:// หรือ url ให้ใช้ได้เลย
+    if Str:find("^rbxassetid://") or Str:find("^rbxthumb://") or Str:find("^http") then
+        return Str
+    end
+    -- ถ้าเป็นตัวเลขล้วน
+    if tonumber(Str) then
+        return "rbxassetid://" .. Str
+    end
+    -- ค้นหาใน Lucide Icons
+    local Lower = Str:lower()
+    if LucideIcons[Lower] then
+        return LucideIcons[Lower]
+    end
+    if LucideIcons[Str] then
+        return LucideIcons[Str]
+    end
+    return nil
+end
 
 -- ปรับ Glow ให้สว่างขึ้นในที่มืด
 local GLOW_TRANSPARENCY = 0.52
@@ -55,6 +96,8 @@ local Library = {
         Configs = "/Configs",
         Themes = "/Themes"
     },
+
+    Icons = LucideIcons,
 
     FontSize = 10,
     FontName = "Inter Bold",
@@ -3341,6 +3384,7 @@ local Library = {
 
             local Window = {
                 Name = Params.Name or Params.name or "Window",
+                Icon = Params.Icon or Params.icon or nil,
 
                 IsOpen = true,
                 Pages = { },
@@ -3506,13 +3550,36 @@ local Library = {
                 end
             end)
 
-            -- Smooth Title Animation (รองรับ default / type delete + rainbow pastel)
+            -- Window Icon (ถ้าใส่ icon = "..." จะแสดงหน้า Title)
             local BarHeight = 32
+            local ResolvedWindowIcon = ResolveIcon(Window.Icon)
+            local TitleOffsetX = 12
+
+            if ResolvedWindowIcon then
+                Items["WindowIcon"] = Library:Create("ImageLabel", {
+                    Name = "\0",
+                    Parent = Items["Background"].Instance,
+                    AnchorPoint = Vector2.new(0, 0.5),
+                    Position = UDim2.new(0, 12, 0.5, 0),
+                    Size = UDim2.new(0, 14, 0, 14),
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Image = ResolvedWindowIcon,
+                    ImageColor3 = Library.Theme["Accent"],
+                    ScaleType = Enum.ScaleType.Fit,
+                    ZIndex = 3
+                }):AddToTheme({ ImageColor3 = "Accent" })
+                -- ย้าย Y ให้อยู่กลาง Topbar (32px)
+                Items["WindowIcon"].Instance.Position = UDim2.new(0, 12, 0, BarHeight / 2)
+                TitleOffsetX = 32
+            end
+
+            -- Smooth Title Animation (รองรับ default / type delete + rainbow pastel)
             local TitleHolder = Library:Create("Frame", {
                 Name = "\0",
                 Parent = Items["Background"].Instance,
                 BackgroundTransparency = 1,
-                Position = UDim2.new(0, 12, 0, 0),
+                Position = UDim2.new(0, TitleOffsetX, 0, 0),
                 Size = UDim2.new(0, #Window.Name * 7 + 12, 0, BarHeight),
                 BorderSizePixel = 0,
                 ZIndex = 3,
@@ -3745,6 +3812,7 @@ local Library = {
 
             local Page = {
                 Name = Params.Name or Params.name or "Page",
+                Icon = Params.Icon or Params.icon or nil,
 
                 Window = Self,
                 ColumnsData = { },
@@ -3752,6 +3820,8 @@ local Library = {
                 Active = false,
                 Debounce = false
             }
+
+            local ResolvedPageIcon = ResolveIcon(Page.Icon)
 
             local Items = { } do 
                 Items["Inactive"] = Library:Create("TextButton", {
@@ -3761,14 +3831,56 @@ local Library = {
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Parent = Page.Window.Items["Pages"].Instance,
                     TextColor3 = Library.Theme["Inactive Text"],
-                    Text = Page.Name,
+                    Text = ResolvedPageIcon and "" or Page.Name,
                     AutoButtonColor = false,
                     Size = UDim2.new(0, 0, 0, 20),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0,
                     ZIndex = 3,
                     AutomaticSize = Enum.AutomaticSize.X
-                }):AddToTheme({TextColor3 = 'Inactive Text'})         
+                })
+
+                if not ResolvedPageIcon then
+                    Items["Inactive"]:AddToTheme({TextColor3 = 'Inactive Text'})
+                else
+                    Library:Create("UIListLayout", {
+                        Name = "\0",
+                        Parent = Items["Inactive"].Instance,
+                        FillDirection = Enum.FillDirection.Horizontal,
+                        VerticalAlignment = Enum.VerticalAlignment.Center,
+                        Padding = UDim.new(0, 5),
+                        SortOrder = Enum.SortOrder.LayoutOrder
+                    })
+
+                    Items["Icon"] = Library:Create("ImageLabel", {
+                        Name = "\0",
+                        Parent = Items["Inactive"].Instance,
+                        Size = UDim2.new(0, 12, 0, 12),
+                        BackgroundTransparency = 1,
+                        BorderSizePixel = 0,
+                        Image = ResolvedPageIcon,
+                        ImageColor3 = Library.Theme["Inactive Text"],
+                        ScaleType = Enum.ScaleType.Fit,
+                        LayoutOrder = 1,
+                        ZIndex = 3
+                    }):AddToTheme({ ImageColor3 = "Inactive Text" })
+
+                    Items["Label"] = Library:Create("TextLabel", {
+                        Name = "\0",
+                        Parent = Items["Inactive"].Instance,
+                        FontFace = Library.Font,
+                        TextSize = Library.FontSize,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        TextColor3 = Library.Theme["Inactive Text"],
+                        Text = Page.Name,
+                        BackgroundTransparency = 1,
+                        BorderSizePixel = 0,
+                        Size = UDim2.new(0, 0, 1, 0),
+                        AutomaticSize = Enum.AutomaticSize.X,
+                        LayoutOrder = 2,
+                        ZIndex = 3
+                    }):AddToTheme({ TextColor3 = "Inactive Text" })
+                end
                 
                 Items["Page"] = Library:Create("Frame", {
                     Name = "\0",
@@ -3855,12 +3967,35 @@ local Library = {
                 Page.Items = Items
             end
 
+            local function SetTabColor(ThemeKey, Info)
+                local TargetColor = Library.Theme[ThemeKey]
+                if Items["Label"] and Items["Icon"] then
+                    Items["Label"]:ChangeItemTheme({ TextColor3 = ThemeKey })
+                    Items["Label"]:Tween({ TextColor3 = TargetColor }, Info)
+                    Items["Icon"]:ChangeItemTheme({ ImageColor3 = ThemeKey })
+                    Items["Icon"]:Tween({ ImageColor3 = TargetColor }, Info)
+                else
+                    Items["Inactive"]:ChangeItemTheme({ TextColor3 = ThemeKey })
+                    Items["Inactive"]:Tween({ TextColor3 = TargetColor }, Info)
+                end
+            end
+
             Items["Inactive"]:OnHover(function()
                 if Page.Active then return end 
-                Items["Inactive"]:Tween({TextColor3 = Library.Theme.Text}, HoverInInfo)
+                if Items["Label"] and Items["Icon"] then
+                    Items["Label"]:Tween({ TextColor3 = Library.Theme.Text }, HoverInInfo)
+                    Items["Icon"]:Tween({ ImageColor3 = Library.Theme.Text }, HoverInInfo)
+                else
+                    Items["Inactive"]:Tween({TextColor3 = Library.Theme.Text}, HoverInInfo)
+                end
             end, function()
                 if Page.Active then return end 
-                Items["Inactive"]:Tween({TextColor3 = Library.Theme["Inactive Text"]}, HoverOutInfo)
+                if Items["Label"] and Items["Icon"] then
+                    Items["Label"]:Tween({ TextColor3 = Library.Theme["Inactive Text"] }, HoverOutInfo)
+                    Items["Icon"]:Tween({ ImageColor3 = Library.Theme["Inactive Text"] }, HoverOutInfo)
+                else
+                    Items["Inactive"]:Tween({TextColor3 = Library.Theme["Inactive Text"]}, HoverOutInfo)
+                end
             end)
 
             function Page:Turn()
@@ -3873,8 +4008,15 @@ local Library = {
                 Page.Debounce = true 
                 
                 if Old then 
-                    Old.Items["Inactive"]:ChangeItemTheme({TextColor3 = "Inactive Text"})
-                    Old.Items["Inactive"]:Tween({TextColor3 = Library.Theme["Inactive Text"]})
+                    if Old.Items["Label"] and Old.Items["Icon"] then
+                        Old.Items["Label"]:ChangeItemTheme({ TextColor3 = "Inactive Text" })
+                        Old.Items["Label"]:Tween({ TextColor3 = Library.Theme["Inactive Text"] })
+                        Old.Items["Icon"]:ChangeItemTheme({ ImageColor3 = "Inactive Text" })
+                        Old.Items["Icon"]:Tween({ ImageColor3 = Library.Theme["Inactive Text"] })
+                    else
+                        Old.Items["Inactive"]:ChangeItemTheme({TextColor3 = "Inactive Text"})
+                        Old.Items["Inactive"]:Tween({TextColor3 = Library.Theme["Inactive Text"]})
+                    end
                     Old.Items["Page"]:Tween({Position = UDim2.new(-0.06, 0, 0, 0)}, PageInfo)
                     Old.Items["Page"].Instance.Visible = false
                     Old.Items["Page"].Instance.Parent = Library.UnusedHolder.Instance
@@ -3885,8 +4027,7 @@ local Library = {
                 Items["Page"].Instance.Parent = Page.Window.Items["Content"].Instance
                 Items["Page"].Instance.Visible = true
 
-                Items["Inactive"]:ChangeItemTheme({TextColor3 = "Accent"})
-                Items["Inactive"]:Tween({TextColor3 = Library.Theme["Accent"]})
+                SetTabColor("Accent")
 
                 Items["Page"]:Tween({Position = UDim2.new(0, 0, 0, 0)}, PageInfo)
 
@@ -3917,11 +4058,14 @@ local Library = {
             local Section = {
                 Name = Params.Name or Params.name or "Section",
                 Side = Params.Side or Params.side or 1,
+                Icon = Params.Icon or Params.icon or nil,
 
                 Window = Self.Window,
                 Page = Self,
                 Items = { },
             }
+
+            local ResolvedSectionIcon = ResolveIcon(Section.Icon)
 
             local Items = { } do 
                 Items["Section"] = Library:Create("Frame", {
@@ -3956,6 +4100,22 @@ local Library = {
                     BackgroundColor3 = Library.Theme["Outline"]
                 }):AddToTheme({BackgroundColor3 = 'Outline'})
                 AddRightFadeGradient(Items["HeaderLine"], 0.2, 0.55, 1)
+
+                if ResolvedSectionIcon then
+                    Items["Icon"] = Library:Create("ImageLabel", {
+                        Name = "\0",
+                        Parent = Items["Section"].Instance,
+                        AnchorPoint = Vector2.new(0, 0.5),
+                        Position = UDim2.new(0, 10, 0, 11),
+                        Size = UDim2.new(0, 12, 0, 12),
+                        BackgroundTransparency = 1,
+                        BorderSizePixel = 0,
+                        Image = ResolvedSectionIcon,
+                        ImageColor3 = Library.Theme["Accent"],
+                        ScaleType = Enum.ScaleType.Fit,
+                        ZIndex = 2
+                    }):AddToTheme({ ImageColor3 = "Accent" })
+                end
                 
                 Items["Text"] = Library:Create("TextLabel", {
                     Name = "\0",
@@ -3965,8 +4125,8 @@ local Library = {
                     Parent = Items["Section"].Instance,
                     TextColor3 = Library.Theme["Text"],
                     Text = Section.Name,
-                    Position = UDim2.new(0, 10, 0, 0),
-                    Size = UDim2.new(1, -20, 0, 22),
+                    Position = UDim2.new(0, ResolvedSectionIcon and 28 or 10, 0, 0),
+                    Size = UDim2.new(1, ResolvedSectionIcon and -38 or -20, 0, 22),
                     BackgroundTransparency = 1,
                     BorderSizePixel = 0
                 }):AddToTheme({TextColor3 = 'Text'})
@@ -6421,8 +6581,8 @@ local Library = {
         end
 
         Library.Init = function(Self)
-            local SettingsPage = Self:Page({Name = "settings"}) do 
-                local ThemingSection = SettingsPage:Section({Name = "Theming", Side = 2}) do
+            local SettingsPage = Self:Page({Name = "settings", Icon = "settings"}) do 
+                local ThemingSection = SettingsPage:Section({Name = "Theming", Icon = "palette", Side = 2}) do
                     for Index, Value in Library.Theme do 
                         ThemingSection:Label({Name = Index}):Colorpicker({
                             Name = Index,
@@ -6520,7 +6680,7 @@ local Library = {
                     Library:GetThemesList(ThemesDropdown)
                 end
                 
-                local MenuSection = SettingsPage:Section({Name = "Menu", Side = 2}) do
+                local MenuSection = SettingsPage:Section({Name = "Menu", Icon = "sliders-horizontal", Side = 2}) do
                     MenuSection:Button({Name = "Exit", Risky = true, Callback = function()
                         Library:Exit()
                     end})
@@ -6691,73 +6851,45 @@ local Library = {
                     MenuSection:Dropdown({
                         Name = "UI Scale",
                         Flag = "UIScale",
-                        Items = { "80%", "100%", "125%", "150%" },
+                        Items = { "80%", "100%", "120%", "140%" },
                         Default = "100%",
                         Callback = function(Value)
-                            local ScaleMap = {
-                                ["80%"] = 0.8,
-                                ["100%"] = 1,
-                                ["125%"] = 1.25,
-                                ["150%"] = 1.5
-                            }
-                            if ScaleMap[Value] then
-                                Library:SetScale(ScaleMap[Value])
-                            end
+                            local ScaleValue = tonumber((string.gsub(Value, "%%", ""))) / 100
+                            Library:SetScale(ScaleValue)
                         end
                     })
-
-                    if Self.Watermark then
-                        MenuSection:Toggle({
-                            Name = "Watermark",
-                            Flag = "Watermark",
-                            Default = true,
-                            Callback = function(Value)
-                                Self.Watermark:SetVisibility(Value)
-                            end
-                        })
-                    end
-
-                    if Self.KeybindList then 
-                        MenuSection:Toggle({
-                            Name = "Keybind list",
-                            Flag = "Keybind list",
-                            Default = true,
-                            Callback = function(Value)
-                                Self.KeybindList:SetVisibility(Value)
-                            end
-                        })
-                    end
                 end
 
-                local ConfigName 
-                local ConfigSelected 
-                local ConfigsFolder = Library.Directory .. Library.Folders.Configs .. "/"
+                local ConfigsSection = SettingsPage:Section({Name = "Configs", Icon = "folder", Side = 1}) do
+                    local SelectedConfig 
+                    local ConfigName
+                    local ConfigsFolder = Library.Directory .. Library.Folders.Configs .. "/"
 
-                local ConfigsSection = SettingsPage:Section({Name = "Profiles", Side = 1}) do
                     local ConfigsList = ConfigsSection:List({
-                        Flag = "Configs",
+                        Flag = "ConfigsList",
+                        Default = "",
                         Items = { },
-                        Multi = false,
                         Callback = function(Value)
-                            ConfigSelected = Value
+                            SelectedConfig = Value
                         end
                     })
 
                     ConfigsSection:Textbox({
                         Name = "Config name",
                         Flag = "ConfigName",
-                        Placeholder = "Config name",
+                        Default = "",
                         Callback = function(Value)
-                            ConfigName = Value 
+                            ConfigName = Value
                         end
                     })
 
                     ConfigsSection:Button({
-                        Name = "Create",
+                        Name = "Save",
                         Callback = function()
                             if ConfigName and ConfigName ~= "" then 
                                 if isfile(ConfigsFolder .. ConfigName .. ".json") then 
-                                    Library:Notification("Config with the name "..ConfigName.." already exists", 3, Color3.fromRGB(255, 0, 0))
+                                    Library:Notification("Saved config "..ConfigName, 3, Library.Theme.Accent)
+                                    writefile(ConfigsFolder .. ConfigName .. ".json", Library:GetConfig())
                                     return
                                 end
 
@@ -6770,20 +6902,19 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Load",
-                        Risky = true,
                         Callback = function()
-                            if ConfigSelected then 
-                                if not isfile(ConfigsFolder .. ConfigSelected .. ".json") then
+                            if SelectedConfig and SelectedConfig ~= "" then 
+                                if not isfile(ConfigsFolder .. SelectedConfig .. ".json") then
                                     Library:Notification("Config does not exist", 3, Color3.fromRGB(255, 0, 0))
                                     return
                                 end
 
-                                local Success, Error = Library:LoadConfig(readfile(ConfigsFolder .. ConfigSelected .. ".json"))
+                                local Success, Error = Library:LoadConfig(readfile(ConfigsFolder .. SelectedConfig .. ".json"))
 
                                 if Success then 
-                                    Library:Notification("Loaded config "..ConfigSelected .. " succesfully", 3, Library.Theme.Accent)
+                                    Library:Notification("Loaded config "..SelectedConfig .. " succesfully", 3, Library.Theme.Accent)
                                 else
-                                    Library:Notification("Failed to load config "..ConfigSelected .. " report this to the devs: "..tostring(Error), 3, Color3.fromRGB(255, 0, 0))
+                                    Library:Notification("Failed to load config "..SelectedConfig .. " report this to the devs: "..tostring(Error), 3, Color3.fromRGB(255, 0, 0))
                                 end
                             end
                         end
@@ -6791,77 +6922,39 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Delete",
-                        Risky = true,
                         Callback = function()
-                            if ConfigSelected then 
-                                if not isfile(ConfigsFolder .. ConfigSelected .. ".json") then
+                            if SelectedConfig and SelectedConfig ~= "" then 
+                                if not isfile(ConfigsFolder .. SelectedConfig .. ".json") then
                                     Library:Notification("Config does not exist", 3, Color3.fromRGB(255, 0, 0))
                                     return
                                 end
 
-                                delfile(ConfigsFolder .. ConfigSelected .. ".json")
+                                delfile(ConfigsFolder .. SelectedConfig .. ".json")
                                 Library:GetConfigsList(ConfigsList)
-                                Library:Notification("Deleted config "..ConfigSelected, 3, Library.Theme.Accent)
+                                Library:Notification("Deleted config "..SelectedConfig, 3, Library.Theme.Accent)
                             end
                         end
                     })
 
                     ConfigsSection:Button({
-                        Name = "Overwrite",
-                        Risky = true,
+                        Name = "Set Autoload",
                         Callback = function()
-                            if ConfigSelected then 
-                                if not isfile(ConfigsFolder .. ConfigSelected .. ".json") then
-                                    Library:Notification("Config does not exist", 3, Color3.fromRGB(255, 0, 0))
-                                    return
-                                end
-
-                                writefile(ConfigsFolder .. ConfigSelected .. ".json", Library:GetConfig())
-                                Library:Notification("Overwrote config "..ConfigSelected, 3, Library.Theme.Accent)
+                            if SelectedConfig and SelectedConfig ~= "" then 
+                                writefile(Library.Directory .. "/autoload.json", SelectedConfig)
+                                Library:Notification("Set autoload to "..SelectedConfig, 3, Library.Theme.Accent)
                             end
+                        end
+                    })
+
+                    ConfigsSection:Button({
+                        Name = "Refresh",
+                        Callback = function()
+                            Library:GetConfigsList(ConfigsList)
                         end
                     })
 
                     Library:GetConfigsList(ConfigsList)
                 end
-
-                local AutoloadSection = SettingsPage:Section({Name = "Autoload", Side = 1}) do
-                    AutoloadSection:Button({
-                        Name = "Set selected as autoload",
-                        Callback = function()
-                            if ConfigSelected then 
-                                if not isfile(ConfigsFolder .. ConfigSelected .. ".json") then
-                                    Library:Notification("Config does not exist", 3, Color3.fromRGB(255, 0, 0))
-                                    return
-                                end
-
-                                writefile(Library.Directory .. "/autoload.json", readfile(ConfigsFolder .. ConfigSelected .. ".json"))
-                                Library:Notification("Set config "..ConfigSelected.." as autoload", 3, Library.Theme.Accent)
-                            end
-                        end
-                    })
-
-                    AutoloadSection:Button({
-                        Name = "Remove autoload",
-                        Callback = function()
-                            writefile(Library.Directory .. "/autoload.json", "")
-                            Library:Notification("Removed autoload", 3, Library.Theme.Accent)
-                        end
-                    })
-                end
-
-                local AutoloadContent = readfile(Library.Directory .. "/autoload.json")
-
-                if AutoloadContent ~= "" then 
-                    Library:LoadConfig(AutoloadContent)
-                end
-
-                -- Force TextSize 12 -> 10 (หรือค่าที่โหลดจาก config) หลัง UI โหลดเสร็จเพื่อแก้บัค tab
-                local RestoreFontSize = Library.Flags["MenuFontSize"] or Library.FontSize or 10
-                Library:SetFontSize(12)
-                task.wait()
-                RunService.Heartbeat:Wait()
-                Library:SetFontSize(RestoreFontSize)
             end
         end
     end
