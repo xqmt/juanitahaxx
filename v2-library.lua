@@ -6458,6 +6458,7 @@ local Library = {
                     ThemingSection:Textbox({
                         Name = "Theme name",
                         Flag = "ThemeName",
+                        Placeholder = "Theme name",
                         Default = "",
                         Callback = function(Value)
                             ThemeName = Value
