@@ -6650,7 +6650,7 @@ local Library = {
                     })
 
                     ThemingSection:Textbox({
-                        Name = "Theme name",
+                        Placeholder = "Theme name",
                         Flag = "ThemeName",
                         Default = "",
                         Callback = function(Value)
@@ -6678,7 +6678,7 @@ local Library = {
 
                     ThemingSection:Button({
                         Name = "Load",
-                        Icon = "folder-open",
+                        Icon = "download",
                         Callback = function()
                             if ThemeSelected and ThemeSelected ~= "" then 
                                 if not isfile(ThemesFolder .. ThemeSelected .. ".json") then
@@ -6930,7 +6930,7 @@ local Library = {
                     })
 
                     ConfigsSection:Textbox({
-                        Name = "Config name",
+                        Placeholder = "Config name",
                         Flag = "ConfigName",
                         Default = "",
                         Callback = function(Value)
@@ -6940,6 +6940,7 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Create",
+                        Risky= true,
                         Icon = "plus",
                         Callback = function()
                             if ConfigName and ConfigName ~= "" then 
@@ -6957,6 +6958,7 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Load",
+                        Risky= true,
                         Icon = "download",
                         Callback = function()
                             if ConfigSelected and ConfigSelected ~= "" then 
@@ -6978,6 +6980,7 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Save",
+                        Risky= true,
                         Icon = "save",
                         Callback = function()
                             if ConfigSelected and ConfigSelected ~= "" then 
@@ -6994,6 +6997,7 @@ local Library = {
 
                     ConfigsSection:Button({
                         Name = "Delete",
+                        Risky= true,
                         Icon = "trash-2",
                         Callback = function()
                             if ConfigSelected and ConfigSelected ~= "" then 
