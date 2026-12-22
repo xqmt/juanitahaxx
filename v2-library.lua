@@ -1,7 +1,3 @@
-ช่วยหน่อยอันนี้ไม่ได้ใช้ในการโกงเกม
-เพื่อนรักเพิ่มระบบ icon ที่ group box เเละ หน้าชื่อ ของ tab เเละ หน้าชื่อของ window เเละ button เเละ สามารถใช้ใน example  ได้เเบบนี้ icon = หรือถ้าไม่ใส่จะเป็นเเบบปกติ อันนี้ raw https://raw.githubusercontent.com/Footagesus/Icons/46d30c19ba7bc601d6ec794a48dc3a89568b1eec/lucide/dist/Icons.lua 
-
-
 --[[
     juanitahaxx modified (modern clean edition) - made with gemini helium - credit sametexe
 ]]
